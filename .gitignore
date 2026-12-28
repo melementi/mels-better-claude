@@ -1,3 +1,4 @@
 node_modules/
-mels-better-claude/.claude-plugin/types/
-mels-better-claude/tsconfig.json
+mels-better-clawd/.claude-plugin/types/
+mels-better-clawd/tsconfig.json
+**/tests/.golden/
