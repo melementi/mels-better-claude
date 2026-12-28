@@ -1,0 +1,31 @@
+import { atom, read } from 'claude-code'
+import type { EngineInterface, RenderElement, RenderInput, Next } from 'claude-code'
+import { hasContent } from './redraw'
+import { cardFor } from './suggest'
+import type { NextStepsCard } from './state'
+
+// What stands above the prompt beside the bars: a note over the next-steps card.
+
+const nextSteps = atom({ plugin: 'mels-better-clawd', key: 'nextSteps' } as const, null as NextStepsCard | null)
+
+export async function cardAbove($: EngineInterface, e: RenderInput<'AbovePrompt'>, drawNote: () => Promise<RenderElement | null>, isWordsOnly: boolean) {
+  const shownCard = await read($, nextSteps)
+  const steps = shownCard && shownCard.items.length > 0 && !e.props.hasSurvey ? cardFor($, e, shownCard, isWordsOnly) : null
+  const note = e.props.hasSurvey ? null : await drawNote()
+  return steps && note ? $.ui.resolve(e).Box({ flexDirection: 'column', gap: 1, children: [note, steps] }) : (note ?? steps)
+}
+
+// with no bars to draw: the card alone, over what is drawn beneath
+export async function drawCardAlone($: EngineInterface, e: RenderInput<'AbovePrompt'>, next: Next<'ui.render', RenderInput<'AbovePrompt'>>, card: RenderElement | null) {
+  if (!card) return next(e)
+  const { Box } = $.ui.resolve(e)
+  const under = await next(e)
+  return under ? (
+    <Box flexDirection="column" gap={hasContent(under) ? 1 : 0}>
+      {card}
+      {under}
+    </Box>
+  ) : (
+    card
+  )
+}
