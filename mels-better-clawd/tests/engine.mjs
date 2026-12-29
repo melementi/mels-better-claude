@@ -22,7 +22,7 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
   // the mod ships with auto-close on; the older cases were written for it off, so they start with the choice stored off
   // unless a case sets globalThis.AUTOCLOSE_FRESH to meet the shipped default
   // and for a terminal that shows everything: the display profiles have tests of their own (view.test.tsx)
-  if (!kept.has('view')) kept.set('view', JSON.stringify({ terminal: { agents: true, speed: true, notes: true, notices: true } }))
+  if (!kept.has('view')) kept.set('view', JSON.stringify({ terminal: { agents: true, notes: true, notices: true } }))
   if (!globalThis.AUTOCLOSE_FRESH && !kept.has('autoclose')) kept.set('autoclose', 'false')
   // the terminal's row about the other mod (hooks/desktop/notice.tsx) has tests of its own (notice.test.tsx)
   if (!kept.has('noticeOff')) kept.set('noticeOff', 'true')

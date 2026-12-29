@@ -552,9 +552,9 @@ const answering = text => () => {
 }
 
 const PRESETS = {
-  clean: { tools: 'hidden', failed: false, notes: false, notices: false, time: false, welcome: false, tips: false, status: true, bars: true, agents: true, speed: false, sudo: true },
-  balanced: { tools: 'compact', failed: true, notes: true, notices: true, time: true, welcome: false, tips: false, status: true, bars: true, agents: true, speed: true, sudo: true },
-  full: { tools: 'full', failed: true, notes: true, notices: true, time: true, welcome: true, tips: true, status: true, bars: true, agents: true, speed: true, sudo: true },
+  clean: { tools: 'hidden', failed: false, notes: false, notices: false, time: false, welcome: false, tips: false, status: true, bars: true, agents: true, sudo: true },
+  balanced: { tools: 'compact', failed: true, notes: true, notices: true, time: true, welcome: false, tips: false, status: true, bars: true, agents: true, sudo: true },
+  full: { tools: 'full', failed: true, notes: true, notices: true, time: true, welcome: true, tips: true, status: true, bars: true, agents: true, sudo: true },
 }
 
 // what the display profiles hide or hold back, under each pairing of the two profiles: every kind of row in the states
@@ -628,7 +628,7 @@ const AGENT_PANE = `${NAME}-agent`
 const CONTEXT_PANE = `${NAME}-context`
 const SIDE_PANE = `${NAME}-side`
 // a picture behind the app, chosen before the session starts: `koi-pond` is made for a light window, the other for a dark one
-const behind = backdrop => ({ view: JSON.stringify({ terminal: { agents: true, speed: true, notes: true, notices: true }, backdrop }) })
+const behind = backdrop => ({ view: JSON.stringify({ terminal: { agents: true, notes: true, notices: true }, backdrop }) })
 const tunedTo = flags => ({ tuning: JSON.stringify({ flags }) })
 
 // the pane of the agent /mel-agents lists under this name

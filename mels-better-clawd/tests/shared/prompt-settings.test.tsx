@@ -44,7 +44,7 @@ const picked = async (ui: Awaited<ReturnType<typeof pane>>) =>
   (await ui.findAll({ type: 'Button' })).filter(b => String(b.key).startsWith('next-') && b.props?.variant === 'primary').map(b => String(b.key))
 
 test('older store without the fields: defaults apply', async ($, on) => {
-  engine(on, { autoclose: true, sounds: true, speedShown: true })
+  engine(on, { autoclose: true, sounds: true })
   await start($)
   const ui = await pane($, SURFACE)
   expect(await picked(ui)).toEqual(['next-off'])

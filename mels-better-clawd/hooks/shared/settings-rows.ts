@@ -2,9 +2,7 @@ import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 import { NAME } from '../name'
 import { live } from './live'
-import { FIGURE_SPACE } from './state'
 import { readWords } from './words'
-import { speedLabel } from './speed-meter'
 import { getKnown, trialText } from './history'
 import { DUTIES, MODELS, EFFORTS, PACES, ROW_COUNTS, COUNTS } from './tuning'
 import type { Flag, Duty } from './tuning'
@@ -13,8 +11,8 @@ import { withoutSaid } from './scout'
 import { presetOf, PRESETS } from './view'
 import type { Preset } from './view'
 import { setProfile } from './view-hooks'
-import { AUTOCLOSE, SOUNDS, SPEED_SHOWN, NEXT_STEPS, PROMPT_BUTTONS, TIME_GUESS, holdChoices, setNextSteps, setChoice, forgetPast } from './choices'
-import type { SettingsTab, Speed, ViewProfile } from '../../types'
+import { AUTOCLOSE, SOUNDS, NEXT_STEPS, PROMPT_BUTTONS, TIME_GUESS, holdChoices, setNextSteps, setChoice, forgetPast } from './choices'
+import type { SettingsTab, ViewProfile } from '../../types'
 
 // What a row of the settings window holds, and the window's tabs.
 
@@ -169,9 +167,6 @@ async function setOption($: EngineInterface, field: 'twinkle' | 'doneBarSeconds'
 export function progressSections(
   $: EngineInterface,
   t0: ReturnType<typeof tuned>,
-  s: Speed,
-  isSpeedDrawn: boolean,
-  screen: string,
   own: { footer: SettingRow[]; looks: SettingRow[] },
   redraw: () => Promise<unknown>,
 ): Section[] {
@@ -198,7 +193,6 @@ export function progressSections(
       rows: [
         flagRow($, 'plain', 'Performance mode', `Turns off every animation of this mod: plain bars and agent rows${live.plainStill}. All of it works as before`, true, redraw),
         { key: 'twinkle', title: w.fx, about: w.fxd, isOn: live.isTwinkling, isLive: !t0.flags.plain, press: () => setOption($, 'twinkle', !live.isTwinkling) },
-        ...(live.hasSpeed ? [{ key: 'speed', title: w.sp, about: isSpeedDrawn ? w.spd.replace('{v}', speedLabel(s).replaceAll(FIGURE_SPACE, '')) : `Off for this screen: see the ${screen} tab`, isOn: live.isSpeedShown, press: () => setChoice($, SPEED_SHOWN, !live.isSpeedShown) }] : []),
         ...own.footer,
         { key: TIME_GUESS, title: 'Haiku titles and time estimates', about: 'Each step and each agent has a small Haiku of its own that looks at it now and then (every 45 s to 3 min), apart from your conversation; off, the bars keep their own names and usual times', isOn: live.isGuessing, press: () => setChoice($, TIME_GUESS, !live.isGuessing) },
         ...own.looks,
@@ -239,7 +233,7 @@ export function progressSections(
 }
 
 // one switch of a screen's display profile
-export function displayFlag($: EngineInterface, key: 'terminal' | 'app', p: ViewProfile, field: 'failed' | 'notes' | 'notices' | 'time' | 'welcome' | 'tips' | 'status' | 'bars' | 'agents' | 'speed' | 'sudo', title: string, about: string): SettingRow {
+export function displayFlag($: EngineInterface, key: 'terminal' | 'app', p: ViewProfile, field: 'failed' | 'notes' | 'notices' | 'time' | 'welcome' | 'tips' | 'status' | 'bars' | 'agents' | 'sudo', title: string, about: string): SettingRow {
   return { key: `${key}-${field}`, title, about, isOn: p[field], press: () => setProfile($, key, { [field]: !p[field] }) }
 }
 
@@ -272,7 +266,6 @@ export function displayRows($: EngineInterface, key: 'terminal' | 'app', p: View
       rows: [
         flag('bars', 'Plan bars', 'Progress bars above the prompt'),
         flag('agents', 'Agent rows', 'A row for each subagent under its bar'),
-        ...(live.hasSpeed ? [flag('speed', 'Speed figure', 'Tokens per second in the footer, while Speed is on')] : []),
         ...(hasSudo ? [flag('sudo', 'Sudo status', 'Whether sudo is granted, and the time left')] : []),
         ...own,
       ],

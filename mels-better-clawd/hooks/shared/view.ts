@@ -1,7 +1,6 @@
 import { atom, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 import { DEFAULT_BACKDROP, asBackdrop } from './backdrop-names'
-import { live } from './live'
 import type { ViewPrefs, ViewProfile } from '../../types'
 
 // The display profiles: what the terminal and the app surfaces (desktop, mobile) each show, and how they are read. The
@@ -11,9 +10,9 @@ import type { ViewPrefs, ViewProfile } from '../../types'
 export type Preset = 'clean' | 'balanced' | 'full'
 
 export const PRESETS: Record<Preset, ViewProfile> = {
-  clean: { tools: 'hidden', failed: false, notes: false, notices: false, time: false, welcome: false, tips: false, status: true, bars: true, agents: true, speed: false, sudo: true },
-  balanced: { tools: 'compact', failed: true, notes: true, notices: true, time: true, welcome: false, tips: false, status: true, bars: true, agents: true, speed: true, sudo: true },
-  full: { tools: 'full', failed: true, notes: true, notices: true, time: true, welcome: true, tips: true, status: true, bars: true, agents: true, speed: true, sudo: true },
+  clean: { tools: 'hidden', failed: false, notes: false, notices: false, time: false, welcome: false, tips: false, status: true, bars: true, agents: true, sudo: true },
+  balanced: { tools: 'compact', failed: true, notes: true, notices: true, time: true, welcome: false, tips: false, status: true, bars: true, agents: true, sudo: true },
+  full: { tools: 'full', failed: true, notes: true, notices: true, time: true, welcome: true, tips: true, status: true, bars: true, agents: true, sudo: true },
 }
 
 // nothing is hidden from a person who has not asked for it: a new install shows every call and failure
@@ -35,9 +34,8 @@ export function asView(value: unknown): ViewPrefs {
 }
 
 export function presetOf(p: ViewProfile): Preset | null {
-  // a mod without the speed figure has no switch for it, so it cannot make a profile Custom
-  const keys = (Object.keys(p) as (keyof ViewProfile)[]).filter(k => k !== 'speed' || live.hasSpeed)
-  for (const name of Object.keys(PRESETS) as Preset[]) if (keys.every(k => p[k] === PRESETS[name][k])) return name
+  // by the preset's own keys: a profile held since an older version may still have one that is gone
+  for (const name of Object.keys(PRESETS) as Preset[]) if ((Object.keys(PRESETS[name]) as (keyof ViewProfile)[]).every(k => p[k] === PRESETS[name][k])) return name
   return null
 }
 

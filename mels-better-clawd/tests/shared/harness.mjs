@@ -127,7 +127,6 @@ export const firstCheck = async E => {
   // the timer starts the check and returns; the check runs on
   for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0))
 }
-export const hasFigure = nodes => nodes.some(n => n.type === 'Text' && (n.children ?? []).join('').includes('tok/s'))
 // every element of a drawn tree, flat
 // WCAG 2.x contrast of two colours, and a colour laid over another at some opacity, as a browser paints them
 export const toRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))

@@ -96,8 +96,6 @@ export const register: Register = (on, options) => {
   live.nextModes = ['off', 'everywhere']
   // the app has a send button and a microphone of its own
   live.hasPromptButtons = false
-  // and no tokens-per-second figure
-  live.hasSpeed = false
   live.sideDrawMs = 400
   setDefaults(DESKTOP_TUNING)
 
@@ -352,7 +350,7 @@ export const register: Register = (on, options) => {
     const t0 = await readTuning($)
     const tab = shownTab(await read($, settingsTab))
     const page =
-      tab === 'progress' ? progressPage(progressSections($, t0, { rate: null, isLive: false }, false, 'Desktop', e.surface === 'desktop' ? desktopOnlyRows($) : { footer: [], looks: [] }, () => showBackdrop($).catch(() => {})))
+      tab === 'progress' ? progressPage(progressSections($, t0, e.surface === 'desktop' ? desktopOnlyRows($) : { footer: [], looks: [] }, () => showBackdrop($).catch(() => {})))
       : tab === 'models' ? modelPage($, hasLists(e.surface) ? 'Same as this chat' : 'This chat', e.surface === 'desktop')
       : tab === 'claude' ? claudePage(await claudeSections($, (key, value) => claudeChanged($, key, value)))
       : tab === 'backdrop' ? backdropPage(await backdropSections($), () => update($, settingsTab, () => 'app' as const))
