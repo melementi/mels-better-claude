@@ -1484,7 +1484,7 @@ export default {
     await new Promise(r => setTimeout(r, 5))
     await dialog()
     seen.push(state())
-    // that one begins to run: only the known agent's is left
+    // that one begins to run: the dialog may have been its own, just answered
     await E.raw('tool.run', { tool: 'Bash', tool_use_id: 'c2' })
     seen.push(state())
     await E.raw('session.state', { status: 'busy' })
@@ -1498,7 +1498,7 @@ export default {
     for (const end of [one, two, other]) end()
     await Promise.all(calls)
     seen.push(state())
-    return [seen.join(), seen.join() === 'running,waiting,running,waiting,running']
+    return [seen.join(), seen.join() === 'running,running,running,waiting,running']
   },
   async a_state_at_rest_starts_no_clock(E) {
     // loaded again between turns: an open dialog, or agents at work alone, is no turn of the main loop
@@ -1616,5 +1616,80 @@ export default {
     await E.everyTick()
     const p = E.bar('tasks')
     return [`agents ${p.agents?.map(a => a.state)}, done at ${p.agentsDoneAt}`, p.agents?.[0]?.state === 'done' && Boolean(p.agentsDoneAt)]
+  },
+  async no_wait_for_the_person_is_learnt(E) {
+    // each kind of wait; a panel the person opened holds nothing up
+    const seen = []
+    for (const waitingFor of ['input needed', 'sandbox request', 'goal proposal', 'dialog open']) {
+      await E.turnStart()
+      await create(E, 'session')
+      const from = E.bar('session').startedAt
+      const run = async n => {
+        for (let i = 0; i < n; i++) (E.tick(1000), await E.everyTick())
+      }
+      await run(10)
+      await E.raw('session.state', { status: 'waiting', waitingFor })
+      await run(100)
+      await E.raw('session.state', { status: 'busy' })
+      await run(10)
+      seen.push(Math.round(((await E.$.clock.now()) - from - (E.bar('session').pausedMs ?? 0)) / 10_000) * 10)
+      await E.command('progress-clear')
+    }
+    return [seen.join(), seen.join() === '20,20,20,120']
+  },
+  async an_agents_dialog_is_no_work(E) {
+    // the main loop waits for its agent, the agent for the person
+    await E.turnStart()
+    await create(E, 'session')
+    const from = E.bar('session').startedAt
+    const ends = []
+    const hold = e => E.raw('tool.call', e, async () => (await new Promise(r => ends.push(r)), { result: {} }))
+    const main = hold({ tool: 'Agent', tool_use_id: 'm1' })
+    await new Promise(r => setTimeout(r, 2))
+    await E.raw('tool.run', { tool: 'Agent', tool_use_id: 'm1' })
+    await E.spawn('ag1', 'Run the suite')
+    const run = async n => {
+      for (let i = 0; i < n; i++) (E.tick(1000), await E.everyTick())
+    }
+    const call = hold({ tool: 'Bash', agentId: 'ag1', tool_use_id: 'c1' })
+    await new Promise(r => setTimeout(r, 2))
+    await run(10)
+    await E.raw('session.state', { status: 'waiting', waitingFor: 'permission prompt' })
+    await run(600)
+    await E.raw('session.state', { status: 'busy' })
+    await E.raw('tool.run', { tool: 'Bash', tool_use_id: 'c1' })
+    await run(20)
+    for (const end of ends) end()
+    await Promise.all([main, call])
+    await E.turnComplete('ag1')
+    await run(2)
+    const p = E.bar('session')
+    const worked = Math.round(((await E.$.clock.now()) - from - (p.pausedMs ?? 0)) / 1000)
+    const agents = (await E.$.store.get('past'))?.agents ?? []
+    return [`worked ${worked} s, agents learnt ${agents.map(a => a.s)}`, worked >= 30 && worked <= 34 && agents.length === 0]
+  },
+  async a_refused_call_holds_no_clock(E) {
+    await E.turnStart()
+    await create(E, 'session')
+    await E.raw('tool.call', { tool: 'Bash', tool_use_id: 'm1' }, () => ({ deny: 'no' }))
+    await E.raw('session.state', { status: 'waiting', waitingFor: 'permission prompt' })
+    for (let i = 0; i < 5; i++) (E.tick(1000), await E.everyTick())
+    return [`paused ${E.bar('session').pausedAt}`, (E.bar('session').pausedAt ?? null) === null]
+  },
+  async the_clock_goes_on_after_a_reload_with_an_agent(E) {
+    await E.turnStart()
+    await create(E, 'session')
+    await E.spawn('ag1', 'Run the suite')
+    await E.reload()
+    await E.raw('session.state', { status: 'busy' })
+    await E.everyTick()
+    await E.turnComplete('ag1')
+    for (let i = 0; i < 3; i++) (E.tick(1000), await E.everyTick())
+    return [`paused ${E.bar('session').pausedAt}`, (E.bar('session').pausedAt ?? null) === null]
+  },
+  async request_words_of_an_older_version_go_at_the_start(E0) {
+    const kept = new Map([['past', JSON.stringify({ jobs: [{ t: 'A job', s: 60 }], agents: [], turns: [{ t: 'my private request', s: 9 }] })]])
+    await boot(file, kept)
+    return [kept.get('past'), !kept.get('past').includes('private') && kept.get('past').includes('A job')]
   },
 }

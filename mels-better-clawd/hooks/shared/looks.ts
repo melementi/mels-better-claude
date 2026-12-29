@@ -137,13 +137,13 @@ export async function syncPast($: EngineInterface, list: readonly Plan[]) {
   if (jobs.length + agents.length + steps.length === 0) return
   for (const p of all.flatMap(x => [...x.jobs, ...x.agents, ...x.steps])) learned.add(`${p.i} ${p.t}`)
   if (learned.size > 1000) learned.clear()
-  await keepPast($, { jobs, agents, steps, turns: [] })
+  await keepPast($, { jobs, agents, steps, small: [] })
 }
 
 // adds what is new to what the store holds by now
 export async function keepPast($: EngineInterface, more: Required<Known>) {
   const held = asKnown((await fromStore($, PAST)) ?? getKnown())
-  const next: Known = { jobs: withPast(held.jobs, more.jobs, true), agents: withPast(held.agents, more.agents), steps: withPast(held.steps ?? [], more.steps), turns: withPast(held.turns ?? [], more.turns) }
+  const next: Known = { jobs: withPast(held.jobs, more.jobs, true), agents: withPast(held.agents, more.agents), steps: withPast(held.steps ?? [], more.steps), small: withPast(held.small ?? [], more.small) }
   setKnown(next)
   await Promise.resolve()
     .then(() => $.store.set(PAST, next))

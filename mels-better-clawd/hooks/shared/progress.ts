@@ -252,7 +252,7 @@ export function learnt(p: Plan): { jobs: Past[]; agents: Past[]; steps: Past[] }
   const s = Math.round((workedMs(p, p.endedAt ?? 0) - (p.lead ?? 0)) / 1000)
   const isJob = isTimed(p) && p.state === 'done' && p.endedAt !== null && steps.length > 1 && s >= LEAST_S
   const isTrial = isJob && 2 * steps.filter(st => st.said).length >= steps.length
-  const agents = (p.agents ?? []).filter(a => a.state === 'done' && a.endedAt !== null && a.kind !== 'teammate' && a.kind !== 'remote' && a.endedAt - a.startedAt >= LEAST_S * 1000)
+  const agents = (p.agents ?? []).filter(a => a.state === 'done' && a.endedAt !== null && !a.hasWaited && a.kind !== 'teammate' && a.kind !== 'remote' && a.endedAt - a.startedAt >= LEAST_S * 1000)
   return {
     jobs: isJob ? [{ t: jobText(p), s, u: steps.reduce((n, st) => n + stepSeconds(st.title), 0), i: p.startedAt, ...(isTrial ? { o: guessAtStart(p, false), n: guessAtStart(p, true) } : {}) }] : [],
     steps: isJob ? learntSteps(p) : [],

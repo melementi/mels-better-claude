@@ -79,9 +79,9 @@ test("a theme change turns a pane's page light or dark", async ($, on) => {
   }
   // opus's word on a dark page, then on a light one
   expect(await wordColour()).toBe('#9C85D8')
-  await $.config.set({ key: 'theme', value: 'light' })
+  await $.config.set({ key: 'theme', value: 'light' } as never)
   expect(await wordColour()).toBe('#6A4DB2')
-  await $.config.set({ key: 'theme', value: 'dark' })
+  await $.config.set({ key: 'theme', value: 'dark' } as never)
   expect(await wordColour()).toBe('#9C85D8')
 })
 

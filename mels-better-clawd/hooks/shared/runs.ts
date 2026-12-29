@@ -120,7 +120,8 @@ export async function mirrorTasks<R extends { deny?: unknown; isError?: boolean;
   const input = e as Record<string, unknown>
   // what a step is to do may quote anything, and is kept and shown to Haiku: masked before it is cut
   const about = typeof input.description === 'string' ? { description: masked(input.description.slice(0, 4000)) } : {}
-  const from = live.leadFrom
+  // a wait still going on is not in that time
+  const from = live.leadFrom > 0 && live.waitFrom !== null ? live.leadFrom + Math.max(0, now - live.waitFrom) : live.leadFrom
   await mirror($, TASKS_ID, prev => {
     const next = fromTaskTools(prev, tool, { ...input, ...about }, now, ran.result)
     // a list made in the middle of a turn goes on with the time the turn has taken
@@ -149,7 +150,10 @@ export const flights = new Map<string, Flight>()
 // the other calls not yet past their permission check, by their id: the main loop's ('') and those of agents no bar shows. One
 // of them may be what a dialog asks about
 export const otherCalls = new Map<string, string>()
+// the main loop's calls that are not over yet, by id: the tool of each
+export const mainOpen = new Map<string, string>()
 export function forgetOthers(agentId: string) {
+  if (agentId === '') mainOpen.clear()
   for (const [id, owner] of otherCalls) if (owner === agentId) otherCalls.delete(id)
 }
 
@@ -227,7 +231,7 @@ export async function showAgent($: EngineInterface, agentId: string, endedTool?:
   const isAsked = mine.some(f => f.isAsked)
   const tool = isAsked ? 'Needs approval' : (mine.at(-1)?.tool ?? endedTool)
   await editAgent($, agentId, a =>
-    a.state === 'running' || a.state === 'waiting' ? runFields({ ...a, state: isAsked ? 'waiting' : 'running', tool: tool ?? a.tool }) : a,
+    a.state === 'running' || a.state === 'waiting' ? runFields({ ...a, state: isAsked ? 'waiting' : 'running', tool: tool ?? a.tool, ...(isAsked ? { hasWaited: true } : {}) }) : a,
   )
 }
 
@@ -404,11 +408,17 @@ export async function syncModel($: EngineInterface) {
 
 // the bars' clocks run while the main loop or an agent works, and stand while the bar waits on the person or between turns
 export async function syncClocks($: EngineInterface, now: number) {
-  // a permission dialog on a call of the main loop holds its work up, though the bar stays blue
-  const isHeld = live.isDialogUp && [...otherCalls.values()].includes('')
-  const next = (p: Plan, all: readonly Plan[]) => setPaused(p, p.state !== 'needs_input' && ((live.isTurnLive && !isHeld) || all.some(hasRunningAgents)), now)
+  const looks = (await read($, plans)).flatMap(p => (p.agents ?? []).map(lookOf))
+  const isAgentWorking = looks.includes('running')
+  // after a reload of the mod in a turn: busy with no agent at work is the main loop
+  if (!live.hasHeardTurn && live.isSessionBusy && !looks.some(isLiveLook)) live.isTurnLive = true
+  // a dialog on a call of the main loop holds its work up, though the bar stays blue; so does one of an agent whose end is all
+  // the main loop waits for
+  const isOnlyAgents = mainOpen.size > 0 && [...mainOpen.values()].every(t => t === 'Agent' || t === 'Task')
+  const isHeld = live.isAskingPerson || (live.isDialogUp && [...otherCalls.values()].includes('')) || (isOnlyAgents && looks.includes('waiting'))
+  const next = (p: Plan) => setPaused(p, p.state !== 'needs_input' && ((live.isTurnLive && !isHeld) || isAgentWorking), now)
   const list = await read($, plans)
-  if (list.some(p => next(p, list) !== p)) await update($, plans, all => all.map(p => next(p, all)))
+  if (list.some(p => next(p) !== p)) await update($, plans, all => all.map(next))
 }
 
 // the time moves a bar, its step and its agents with no event to redraw them: once a share or a time left reads differently, at most every

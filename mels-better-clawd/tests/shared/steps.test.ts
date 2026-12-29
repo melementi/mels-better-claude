@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { TRIAL_JOBS, asKnown, isSaidBetter, saidFactor, setKnown } from '../../hooks/shared/history'
+import { TRIAL_JOBS, asKnown, isSaidBetter, saidFactor, setKnown, trialText } from '../../hooks/shared/history'
 import { learnt, progressOf } from '../../hooks/shared/progress'
 import { lookAt } from '../../hooks/shared/scout'
 import { saidOf } from '../../hooks/shared/tasklist'
@@ -37,6 +37,11 @@ test('the estimates go by it only after enough jobs in which it was nearer', () 
   expect(better(trial(TRIAL_JOBS - 1, 300, 110))).toBe(false)
   expect(better(trial(TRIAL_JOBS, 300, 110))).toBe(true)
   expect(better(trial(TRIAL_JOBS, 110, 300))).toBe(false)
+  const says = (jobs: Past[]) => (setKnown({ jobs, agents: [] }), trialText())
+  expect(says([{ t: 'a', s: 1 }])).toBe('')
+  expect(says(trial(12, 300, 110))).toBe("Claude's own minutes on trial: 12 of 30 jobs")
+  expect(says(trial(TRIAL_JOBS, 300, 110)).includes('not in use')).toBe(false)
+  expect(says(trial(TRIAL_JOBS, 110, 300)).includes('not in use')).toBe(true)
   setKnown({ jobs: [], agents: [] })
 })
 
@@ -82,5 +87,5 @@ test('where the estimates go by it, Haiku\'s answer takes its place and is not a
 
 test('a store of an older version is read as it is, and one with junk loses the junk', () => {
   expect(asKnown({ jobs: [{ t: 'a', s: 1 }], agents: [] })).toEqual({ jobs: [{ t: 'a', s: 1 }], agents: [] })
-  expect(asKnown({ jobs: [], agents: [], steps: [{ t: 'a', s: 1, c: 2 }, { t: 'b', s: 1, c: -2 }, 7], turns: 'x' })).toEqual({ jobs: [], agents: [], steps: [{ t: 'a', s: 1, c: 2 }] })
+  expect(asKnown({ jobs: [], agents: [], steps: [{ t: 'a', s: 1, c: 2 }, { t: 'b', s: 1, c: -2 }, 7], small: 'x', turns: [{ t: 'my request', s: 5 }] })).toEqual({ jobs: [], agents: [], steps: [{ t: 'a', s: 1, c: 2 }] })
 })
