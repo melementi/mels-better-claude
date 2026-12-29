@@ -304,8 +304,6 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
     // the session's own task list: the desktop app's update_plan, and the terminal's task tools
     updatePlan: (input, ran = { result: {} }) => dispatch('tool.call', { tool: 'mcp__ccd_turn__update_plan', tool_use_id: uid(), ...input }, () => ran),
     taskTool: (tool, input, result = {}, ran = { result }) => dispatch('tool.call', { tool, tool_use_id: uid(), ...input }, () => ran),
-    // how a stream's waits pass: for real by default; a caller may swap in its own (golden.mjs)
-    sleep: ms => new Promise(r => setTimeout(r, ms)),
     work: (tool = 'Edit', isReadOnly = false) =>
       dispatch('tool.call', { tool, command: 'x', tool_use_id: uid() }, () => {
         coreRuns.push(tool)
@@ -319,20 +317,18 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
       }),
     step: (agentId, effort) => (async () => { working(agentId); const g = hooks.find(h => h.event === 'turn.step').fn($, { agentId, model: 'claude-haiku-4-5-20251001', effort, turnId: 't', index: 0, messageCount: 1 }, async function* () {}); for await (const _ of g); })(),
     // a model response streamed through the turn.step hook: pieces are [chunk, ms to wait before it]; the stop chunk
-    // carries output_tokens, and the step's result lists the tools the API ran itself when serverToolUses is given.
-    // Resolves to the chunks the hook passed on
-    // a stream's waits go through api.sleep, never setTimeout, so that a caller can swap the clock
-    stream: async (pieces, { agentId, outputTokens, model = 'claude-opus-5-5', toolUses = [], serverToolUses } = {}) => {
+    // carries output_tokens. Resolves to the chunks the hook passed on
+    stream: async (pieces, { agentId, outputTokens, model = 'claude-opus-5-5', toolUses = [] } = {}) => {
       let done
       const result = new Promise(r => (done = r))
       const beneath = (async function* () {
         for (const [chunk, wait] of pieces) {
-          if (wait) await api.sleep(wait)
+          if (wait) await new Promise(r => setTimeout(r, wait))
           yield chunk
         }
         const usage = { input_tokens: 10, output_tokens: outputTokens ?? 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model }
         yield { kind: 'stop', stopReason: 'end_turn', usage }
-        done({ turnId: 't', index: 0, answer: '', toolUses, stopReason: 'end_turn', usage, ...(serverToolUses ? { serverToolUses } : {}) })
+        done({ turnId: 't', index: 0, answer: '', toolUses, stopReason: 'end_turn', usage })
       })()
       beneath.result = result
       const out = []

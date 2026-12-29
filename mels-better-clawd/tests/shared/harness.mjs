@@ -53,7 +53,7 @@ export async function withMachine(set, run) {
   }
 }
 export const pct = async (E, id) => (await E.view(id)).alt.match(/\d+%/)?.[0]
-// what a drawn Button keyed `key` reads, and whether the footer shows the tokens-per-second figure
+// what a drawn Button keyed `key` reads
 export const labelOf = (nodes, key) => nodes.find(n => n.type === 'Button' && n.props?.key === key)?.props.label
 // the desktop pads the Buttons over its pictures with figure spaces; the words are what is left
 export const FIG = String.fromCharCode(0x2007)
