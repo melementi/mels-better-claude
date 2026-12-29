@@ -3,13 +3,13 @@ import { atom, update, read } from 'claude-code'
 import type { EngineInterface, AgentStatus } from 'claude-code'
 import { NAME } from '../name'
 import { runFields, takeSettled } from './agents'
-import { TASKS_ID, fromTaskTools } from './tasklist'
+import { TASKS_ID, fromTaskTools, unpaused } from './tasklist'
 import { lookOf, isLiveLook } from './rows'
 import { isTimed, stampWork, setPaused, shortLeft } from './progress'
-import { forgetNotes } from './scout'
+import { forgetNotes, masked } from './scout'
 import { live } from './live'
 import { MAX_BARS } from './state'
-import { AGENTS, isFinished, afresh, resting, keepStrips, hasRunningAgents } from './plan-model'
+import { AGENTS, PLAN_ID, isFinished, afresh, resting, keepStrips, hasRunningAgents } from './plan-model'
 import { shownProgress, shownShare, percent, leftLabel, progressed, lanes } from './shown'
 import { FOLD_MS } from './agent-view'
 import { chime } from './machine'
@@ -28,7 +28,7 @@ export const isAllFinished = (p: Plan) => {
 
 // the person answered a bar waiting on them: back to work, or done when every step already was
 export function answered(p: Plan, now: number): Plan {
-  return isAllFinished(p) ? { ...p, state: 'done', note: null, endedAt: now } : { ...p, state: 'running', note: null }
+  return isAllFinished(p) ? { ...unpaused(p, now), state: 'done', note: null, endedAt: now } : { ...p, state: 'running', note: null }
 }
 
 // the bars the main loop's turn end set waiting on a question (Stop), the call that chimed; a subagent's amber is
@@ -98,10 +98,38 @@ export async function mirror($: EngineInterface, id: string, make: (prev: Plan |
   if (isEmpty) await dropPlan($, id)
 }
 
+// nothing tells how far an approved plan is; the list Claude makes of it does, so that takes the plan's place, with its agents
+async function takeOverPlan($: EngineInterface) {
+  const isOver = (list: readonly Plan[]) => list.some(p => p.id === PLAN_ID) && list.some(p => p.id === TASKS_ID && p.state === 'running')
+  if (!isOver(await read($, plans))) return
+  const now = await $.clock.now()
+  await update($, plans, list => {
+    const agents = list.find(p => p.id === PLAN_ID)?.agents ?? []
+    return isOver(list) ? list.filter(p => p.id !== PLAN_ID).map(p => (p.id === TASKS_ID && agents.length > 0 ? syncAuto({ ...p, agents: [...(p.agents ?? []), ...agents] }, now) : p)) : [...list]
+  })
+  for (const [id, home] of agentHome) if (home === PLAN_ID) agentHome.set(id, TASKS_ID)
+  foldAt.delete(PLAN_ID)
+  const doneAt = (await read($, plans)).find(p => p.id === TASKS_ID)?.agentsDoneAt
+  if (doneAt) foldAt.set(TASKS_ID, Math.max(now, doneAt + FOLD_MS + 200))
+}
+
+const LEAD_MIN_MS = 3000
 export async function mirrorTasks<R extends { deny?: unknown; isError?: boolean; result?: unknown }>($: EngineInterface, tool: 'TodoWrite' | 'TaskCreate' | 'TaskUpdate', e: { agentId?: string }, ran: R): Promise<R> {
   if (e.agentId || ran.deny !== undefined || ran.isError === true) return ran
   const now = await $.clock.now()
-  await mirror($, TASKS_ID, prev => fromTaskTools(prev, tool, e as Record<string, unknown>, now, ran.result)).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
+  const input = e as Record<string, unknown>
+  // what a step is to do may quote anything, and is kept and shown to Haiku: masked before it is cut
+  const about = typeof input.description === 'string' ? { description: masked(input.description.slice(0, 4000)) } : {}
+  const from = live.leadFrom
+  await mirror($, TASKS_ID, prev => {
+    const next = fromTaskTools(prev, tool, { ...input, ...about }, now, ran.result)
+    // a list made in the middle of a turn goes on with the time the turn has taken
+    return next && next.startedAt === now && prev?.startedAt !== now && from > 0 && now - from >= LEAD_MIN_MS ? { ...next, startedAt: from, lead: now - from } : next
+  }).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
+  if (tool !== 'TaskUpdate') {
+    live.leadFrom = 0
+    await takeOverPlan($).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
+  }
 
   return ran
 }
@@ -114,9 +142,16 @@ export const agentHome = new Map<string, string>() // agentId -> bar id
 
 // an agent's calls in flight, tool_use_id first: the tool, and whether a permission dialog for it is in front of the person.
 // Kept per call, since one agent may run several calls at once and only some of them ask.
-type Flight = { agentId: string; tool: string; isAsked: boolean }
+// isRunning: past its permission check (tool.run). byState: marked by the session's state alone (sessionState)
+type Flight = { agentId: string; tool: string; isAsked: boolean; isRunning?: boolean; byState?: boolean }
 
 export const flights = new Map<string, Flight>()
+// the other calls not yet past their permission check, by their id: the main loop's ('') and those of agents no bar shows. One
+// of them may be what a dialog asks about
+export const otherCalls = new Map<string, string>()
+export function forgetOthers(agentId: string) {
+  for (const [id, owner] of otherCalls) if (owner === agentId) otherCalls.delete(id)
+}
 
 // bar id -> when its finished strips fold; each bar keeps its own, so a later batch on another bar never holds it back
 export const foldAt = new Map<string, number>()
@@ -369,7 +404,9 @@ export async function syncModel($: EngineInterface) {
 
 // the bars' clocks run while the main loop or an agent works, and stand while the bar waits on the person or between turns
 export async function syncClocks($: EngineInterface, now: number) {
-  const next = (p: Plan, all: readonly Plan[]) => setPaused(p, p.state !== 'needs_input' && (live.isTurnLive || all.some(hasRunningAgents)), now)
+  // a permission dialog on a call of the main loop holds its work up, though the bar stays blue
+  const isHeld = live.isDialogUp && [...otherCalls.values()].includes('')
+  const next = (p: Plan, all: readonly Plan[]) => setPaused(p, p.state !== 'needs_input' && ((live.isTurnLive && !isHeld) || all.some(hasRunningAgents)), now)
   const list = await read($, plans)
   if (list.some(p => next(p, list) !== p)) await update($, plans, all => all.map(p => next(p, all)))
 }

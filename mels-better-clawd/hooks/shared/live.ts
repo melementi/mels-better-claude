@@ -2,7 +2,7 @@
 import type { Omarchy } from './colour'
 import type { NextMode } from './next-card'
 import type { Words } from './words'
-import type { SettingsTab } from '../../types'
+import type { AgentDetail, Plan, SettingsTab } from '../../types'
 
 export const live = {
   // whether this mod runs the session (runner.ts), with both installed; false until session.start says
@@ -17,6 +17,16 @@ export const live = {
   isLight: false,
   // a bar twinkles only while Claude works on it; one waiting on the person or left open after the turn stands still
   isTurnLive: false,
+  // when the turn's work began, while no list was made of it; 0 when there is none to tell (terminal/short-line.tsx sets it)
+  leadFrom: 0,
+  // whether a turn of the main loop was heard to start or end since the mod was loaded: until then the session's state says
+  hasHeardTurn: false,
+  // a permission dialog is up, whoever asks (session.state)
+  isDialogUp: false,
+  // Claude Code's own Reduce motion: no twinkle and no glide, the rest as it is
+  isMotionReduced: false,
+  // the bars and agent records a /branch takes along, while the conversation is being swapped
+  carried: null as { list: readonly Plan[]; details: Record<string, AgentDetail> } | null,
   // the twinkle option in /config (#23). Off, the fill stands still as reduce motion draws it, the flicker left out and
   // the wave's bands kept where they start, and the strips' dots and the terminal fill hold their middle brightness; the
   // clocks, the glides and the agents' status dots still move

@@ -104,6 +104,18 @@ test('secrets stay out: a scheme before the key, quotes with spaces, camel case,
   for (const s of ['Authorization: token abc123def456', 'password="correct horse battery"', '--secretKey=abc123xyz', 'use ghp_abcdef123456', 'export AWS_SECRET=zz9'])
     expect(masked(s)).not.toMatch(/abc123|horse|battery|abcdef|zz9/)
   expect(masked('Read the token parser and fix the password form')).toBe('Read the token parser and fix the password form')
+  // the forms the second review found open
+  const open = [
+    '-----BEGIN PGP PRIVATE KEY BLOCK-----\nhunterTwo\n-----END PGP PRIVATE KEY BLOCK-----', 'accessKey=hunterTwo', 'privateKey: "hunterTwo"', 'dbPass=hunterTwo', 'AccountKey=hunterTwo==',
+    'credentials: hunterTwo', 'X_AUTH=hunterTwo', '{\\"password\\":\\"hunterTwo\\"}', '<password>hunterTwo</password>', 'password => hunterTwo', 'password := "hunterTwo"', 'token == hunterTwo',
+    'Bearer hunterTwohunterTwohunterTwo', 'the password is hunterTwo', 'sshpass -p hunterTwo ssh x', 'docker login -u me -p hunterTwo', 'docker login -phunterTwo', 'docker login -p=hunterTwo', 'docker login --password hunterTwo', '<Password type="x">hunterTwo</Password>', 'redis-cli -a hunterTwo ping', 'ya29.hunterTwo', 'hvs.hunterTwo',
+    'GOCSPX-hunterTwo', 'sntrys_hunterTwo', 'password: |\n  hunterTwo',
+  ]
+  for (const s of open) expect(`${s} -> ${masked(s).includes('hunterTwo')}`).toBe(`${s} -> false`)
+  for (const s of ['Add the auth form: name and mail', 'Move the bearer parser', 'Compare access keys in the vault', 'Fix login -p flag of the tool', 'Credentials: move to the vault', 'The password is too short error', 'fetch credentials: include', 'compilerPass: rewrite', 'docker compose login page -p 8080']) expect(masked(s)).toBe(s)
+  const began = performance.now()
+  for (const s of ['a-'.repeat(50_000), 'docker login '.repeat(8000), '<'.repeat(100_000), 'password '.repeat(12_000), 'redis-cli -'.repeat(9000)]) masked(s)
+  expect(performance.now() - began).toBeLessThan(4000)
 })
 
 test('secrets stay out: whole private keys, addresses, flags, cookies, base64; plain words and paths stay', () => {

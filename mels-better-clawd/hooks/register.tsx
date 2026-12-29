@@ -15,7 +15,7 @@ import { runs } from './shared/runner'
 import { AGENTS } from './shared/plan-model'
 import { shownAgents, stripBudget, canFold } from './shared/agent-view'
 import { readWords } from './shared/words'
-import { startSession, resumeSession, everySecond, sessionEnded, startTurn, endTurn, afterTurn, submitted, received, stopped, toolStarted, toolEnded, messageSent, planUpdated, wrappedUp, asked, planApproved, agentSpawned, permissionAsked, toolRunning, permissionDenied, watchStep } from './shared/events'
+import { startSession, resumeSession, everySecond, sessionEnded, startTurn, endTurn, afterTurn, submitted, received, sessionState, sessionLoads, toolStarted, toolEnded, messageSent, planUpdated, wrappedUp, asked, planApproved, agentSpawned, permissionAsked, toolRunning, permissionDenied, watchStep } from './shared/events'
 import { heldBy, dropPlan, mirrorTasks, foldDue, syncModel } from './shared/runs'
 import { holdChoices, loadChoices } from './shared/choices'
 import { saveNow } from './shared/saved'
@@ -141,11 +141,16 @@ export const register: Register = (on, options) => {
     }
   })
 
-  on('classic.Stop', async ($, e, next) => {
+  // observed only; on a managed computer it stands in for the classic.* hooks Claude Code skips there
+  on('session.state', async ($, e, next) => {
     if (!live.isRunner) return next(e)
-    const result = await next(e)
-    await stopped($, e, result)
-    return result
+    await sessionState($, e).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
+    return next(e)
+  })
+
+  on('session.load', ($, e, next) => {
+    if (!live.isRunner) return next(e)
+    return sessionLoads($, e, () => next(e))
   })
 
   on('config.set', { key: 'theme' }, async ($, e, next) => {

@@ -342,10 +342,10 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
       return out
     },
     agentTool: (agentId, tool, ran = { result: {} }) => (working(agentId), dispatch('tool.call', { tool, agentId, tool_use_id: uid() }, () => ran)),
-    turnComplete: (agentId, reason = 'answer') => {
+    turnComplete: (agentId, reason = 'answer', answer = '') => {
       const row = agentId && agentRows.get(agentId)
       if (row) row.status = reason === 'answer' ? 'completed' : reason === 'aborted' ? 'killed' : 'failed'
-      return dispatch('turn.complete', { agentId, reason }, () => ({}))
+      return dispatch('turn.complete', { agentId, reason, answer }, () => ({}))
     },
     turnStart: () => dispatch('turn.start', {}, () => ({})),
     // a question from the main loop, or from a subagent's loop when agentId is given; answer plays the person
@@ -384,7 +384,7 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
       state.clear()
     },
     switchSession: id => void (sessionId = id),
-    stop: (msg = 'Done.') => dispatch('classic.Stop', { stop_hook_active: false, last_assistant_message: msg, background_tasks: [] }, () => ({})),
+    stop: (msg = 'Done.') => dispatch('turn.complete', { reason: 'answer', answer: msg }, () => ({ text: msg })),
     plans: () => $.__get({ ref: { key: 'plans' }, initial: [] }),
     bar: id => api.plans().find(p => p.id === id),
     steps: id => (api.bar(id)?.stages ?? []).flatMap(s => s.steps.map(st => `${st.title}:${st.status}`)).join(' '),

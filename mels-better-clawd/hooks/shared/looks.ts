@@ -7,6 +7,7 @@ import { tuned } from './tuned'
 import { TEXT_MAX, asKnown, getKnown, withPast, setKnown } from './history'
 import { learnt } from './progress'
 import { itemsOf, heardAt, SETTLE_MS, LOOK_GAP_MS, beatMs, QUIET, LOOKS_MAX, LOOKS_OPEN, lookAt, FAILS_MAX, REST_MS, SCHEMAS, readReply, withSaid, masked } from './scout'
+import type { Known } from './history'
 import type { Item as ScoutItem, Look as ScoutLook } from './scout'
 import { lookOf, isLiveLook } from './rows'
 import { profileOf } from './view'
@@ -131,12 +132,18 @@ export async function syncPast($: EngineInterface, list: readonly Plan[]) {
   const all = list.map(learnt)
   const fresh = (items: Past[]) => items.filter(p => !learned.has(`${p.i} ${p.t}`)).map(p => ({ ...p, t: masked(p.t).slice(0, TEXT_MAX) }))
   const jobs = fresh(all.flatMap(x => x.jobs))
+  const steps = fresh(all.flatMap(x => x.steps))
   const agents = fresh(all.flatMap(x => x.agents))
-  if (jobs.length + agents.length === 0) return
-  for (const p of all.flatMap(x => [...x.jobs, ...x.agents])) learned.add(`${p.i} ${p.t}`)
+  if (jobs.length + agents.length + steps.length === 0) return
+  for (const p of all.flatMap(x => [...x.jobs, ...x.agents, ...x.steps])) learned.add(`${p.i} ${p.t}`)
   if (learned.size > 1000) learned.clear()
+  await keepPast($, { jobs, agents, steps, turns: [] })
+}
+
+// adds what is new to what the store holds by now
+export async function keepPast($: EngineInterface, more: Required<Known>) {
   const held = asKnown((await fromStore($, PAST)) ?? getKnown())
-  const next = { jobs: withPast(held.jobs, jobs, true), agents: withPast(held.agents, agents) }
+  const next: Known = { jobs: withPast(held.jobs, more.jobs, true), agents: withPast(held.agents, more.agents), steps: withPast(held.steps ?? [], more.steps), turns: withPast(held.turns ?? [], more.turns) }
   setKnown(next)
   await Promise.resolve()
     .then(() => $.store.set(PAST, next))

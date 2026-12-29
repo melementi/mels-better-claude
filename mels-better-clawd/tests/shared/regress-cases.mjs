@@ -1171,7 +1171,7 @@ export default {
     await create(E)
     await E.raw('tool.call', { tool: 'Bash', command: 'npm run dev', run_in_background: true, tool_use_id: 'b1' })
     const msg = 'The dev server is up on :5173. Which page should I check first?'
-    const r = await E.raw('classic.Stop', { stop_hook_active: false, last_assistant_message: msg, background_tasks: [{ id: 'b1', description: 'npm run dev' }] })
+    const r = await E.stop(msg)
     return [`bar ${E.bar('t').state}, stop ${r.block ? 'sent back' : 'passes'}`, E.bar('t').state === 'needs_input' && !r.block]
   },
   async cleared_bars_stay_gone_after_a_reload(E) {
@@ -1327,5 +1327,294 @@ export default {
     }
     const held = E.$.__get({ ref: { key: 'view' }, initial: null })?.terminal
     return [`the profile after the start: agents ${held?.agents}`, held?.agents === false]
+  },
+  async waiting_for_the_person_is_not_learnt_as_work(E) {
+    // 30 s of work, a question, eight hours later a turn nobody typed (a task notification) finishes the list in one call
+    await E.turnStart()
+    const items = done => [{ content: 'Read the parser', status: 'completed' }, { content: 'Fix the parser', status: done }]
+    await E.updatePlan({ scope: 'new_task', intro: 'Fix', items: items('in_progress') })
+    for (let i = 0; i < 30; i++) (E.tick(1000), await E.everyTick())
+    await E.stop('Shall I go on?')
+    await E.everyTick()
+    E.tick(8 * 3600_000)
+    await E.everyTick()
+    await E.updatePlan({ items: items('completed') })
+    await E.everyTick()
+    const s = (await E.$.store.get('past'))?.jobs?.[0]?.s
+    return [`learnt ${s} s`, s >= 28 && s <= 32]
+  },
+  async forgotten_times_stay_forgotten(E0) {
+    // another open session still holds the old times: Forget pressed here, it finishes a job and must not write them back
+    const kept = new Map([['past', JSON.stringify({ jobs: [{ t: 'Secret client audit', s: 600, u: 60, i: 1 }], agents: [] })]])
+    const A = await boot(file, kept)
+    const B = await boot(file, kept)
+    await A.command('progress-settings')
+    await A.press(await A.pane('settings', A.surface), 'forget-now', A.surface)
+    await B.turnStart()
+    const items = done => ['Read it', 'Do it'].map(content => ({ content, status: done }))
+    await B.updatePlan({ scope: 'new_task', items: items('pending') })
+    B.tick(60_000)
+    await B.updatePlan({ items: items('completed') })
+    await B.everyTick()
+    const jobs = JSON.parse(kept.get('past') ?? '{}').jobs ?? []
+    return [`kept: ${jobs.map(j => j.t).join(' | ')}`, jobs.length === 1 && !jobs.some(j => j.t.includes('Secret'))]
+  },
+  async a_dialog_shows_where_classic_hooks_are_skipped(E) {
+    // a managed computer: no classic.PermissionRequest comes, only the session's state
+    await create(E)
+    await E.spawn('ag1', 'Run the suite')
+    const held = await E.hold('ag1', { dialog: false })
+    const strip = () => E.bar('t').agents.find(a => a.id === 'ag1')
+    await E.raw('session.state', { status: 'waiting', waitingFor: 'permission prompt' })
+    const up = `${strip().state}/${strip().tool}`
+    await E.raw('session.state', { status: 'busy' })
+    const down = strip().state
+    // two agents with a call each: nothing says whose the dialog is
+    await E.spawn('ag2', 'Check the docs')
+    const other = await E.hold('ag2', { dialog: false })
+    await E.raw('session.state', { status: 'waiting', waitingFor: 'permission prompt' })
+    const both = E.bar('t').agents.map(a => a.state).join()
+    await held.release()
+    await other.release()
+    return [`${up}, then ${down}; two agents: ${both}`, up === 'waiting/Needs approval' && down === 'running' && both === 'running,running']
+  },
+  async a_dialog_is_not_put_on_a_call_that_runs(E) {
+    // two Bash calls of one agent: the first is past its check and runs, the second asks
+    await create(E)
+    await E.spawn('ag1', 'Run the suite')
+    let end
+    const first = E.raw('tool.call', { tool: 'Bash', agentId: 'ag1', tool_use_id: 'one' }, async () => {
+      await E.raw('tool.run', { tool: 'Bash', tool_use_id: 'one' })
+      await new Promise(r => (end = r))
+      return { result: {} }
+    })
+    await new Promise(r => setTimeout(r, 5))
+    const second = E.raw('tool.call', { tool: 'Bash', agentId: 'ag1', tool_use_id: 'two' }, async () => {
+      await E.raw('classic.PermissionRequest', { agent_id: 'ag1', tool_name: 'Bash' })
+      await E.raw('tool.run', { tool: 'Bash', tool_use_id: 'two' })
+      return { result: {} }
+    })
+    await second
+    const state = E.bar('t').agents[0].state
+    end()
+    await first
+    return [`after the approval: ${state}`, state === 'running']
+  },
+  async a_branch_takes_the_bars_along(E) {
+    await E.turnStart()
+    await E.updatePlan({ scope: 'new_task', intro: 'Fix', items: [{ content: 'A', status: 'in_progress' }, { content: 'B', status: 'pending' }] })
+    await E.spawn('bg', 'Background job')
+    await E.agentTool('bg', 'Grep')
+    await E.everyTick()
+    await E.turnComplete()
+    const swap = id => async () => (await E.sessionEnd('resume'), E.switchSession(id), { id })
+    await E.raw('session.load', { messages: [{ role: 'user', text: 'hi', toolUses: [], handle: 'h1' }] }, swap('branched'))
+    await E.everyTick()
+    await E.agentTool('bg', 'Read')
+    await E.updatePlan({ advance: true })
+    const branch = `${E.steps('session')} ${E.bar('session')?.agents?.map(a => `${a.id}:${a.state}:${a.tool}`)}`
+    const calls = E.$.__get({ ref: { key: 'details' }, initial: {} }).bg?.steps
+    // a new session that begins with new words alone
+    await E.raw('session.load', { messages: [{ role: 'user', text: 'Plan B', toolUses: [] }] }, swap('fresh'))
+    await E.everyTick()
+    const fresh = E.plans().length
+    // a session resumed that has no bars gets none, and a clear neither
+    await E.raw('session.load', { id: 'older' }, swap('older'))
+    await E.everyTick()
+    const older = E.plans().length
+    await E.raw('session.load', { id: 'session-1' }, swap('session-1'))
+    await E.everyTick()
+    const back = E.steps('session')
+    await E.raw('session.load', { messages: [] }, swap('cleared'))
+    await E.everyTick()
+    return [`branch ${branch}; older ${older}; back ${back}; cleared ${E.plans().length}; fresh ${fresh}; calls ${calls}`, fresh === 0 && calls === 2 && branch === 'A:done B:active bg:running:Read' && older === 0 && back === 'A:active B:pending' && E.plans().length === 0]
+  },
+  async a_reload_in_a_turn_keeps_the_clock(E) {
+    // the mod is loaded again while Claude writes: no turn.start comes, the engine says the session's state again
+    await E.turnStart()
+    await E.updatePlan({ scope: 'new_task', intro: 'Fix', items: [{ content: 'A', status: 'in_progress' }, { content: 'B', status: 'pending' }] })
+    await E.everyTick()
+    await E.reload()
+    await E.raw('session.state', { status: 'busy' })
+    for (let i = 0; i < 60; i++) (E.tick(1000), await E.everyTick())
+    const running = E.bar('session').pausedAt ?? null
+    await E.raw('session.state', { status: 'idle' })
+    await E.everyTick()
+    const rest = E.bar('session').pausedAt ?? null
+    // from the first turn heard on, the turns alone say
+    await E.turnStart()
+    await E.raw('session.state', { status: 'idle' })
+    await E.everyTick()
+    return [`paused ${running} at work, ${rest !== null} at rest, ${E.bar('session').pausedAt ?? null} in the next turn`, running === null && rest !== null && (E.bar('session').pausedAt ?? null) === null]
+  },
+  async a_branch_keeps_its_bars_when_the_clock_ticks_in_the_swap(E) {
+    // the timer sees the new id before the swap is over, and its look at the store outlasts the swap
+    await create(E)
+    await E.everyTick()
+    const { get } = E.$.store
+    let ticking
+    await E.raw('session.load', { messages: [{ role: 'user', text: 'hi', toolUses: [], handle: 'h1' }] }, async () => {
+      await E.sessionEnd('resume')
+      E.switchSession('branched')
+      E.$.store.get = async k => (await new Promise(r => setTimeout(r, 5)), get(k))
+      ticking = E.everyTick()
+      await new Promise(r => setTimeout(r, 0))
+      return { id: 'branched' }
+    })
+    await ticking
+    E.$.store.get = get
+    return [`bars ${E.plans().map(p => p.id)}`, E.bar('t') !== undefined]
+  },
+  async a_dialog_is_guessed_only_where_one_agent_can_ask(E) {
+    await create(E)
+    await E.spawn('ag1', 'Run the suite')
+    const state = () => E.bar('t').agents[0].state
+    const dialog = () => E.raw('session.state', { status: 'waiting', waitingFor: 'permission prompt' })
+    const seen = []
+    // an agent no bar shows has a call held as well: it may be the one
+    const calls = []
+    const call = (agentId, id, tool = 'Bash') => {
+      let end
+      const over = new Promise(r => (end = r))
+      calls.push(E.raw('tool.call', { tool, agentId, tool_use_id: id }, async () => (await over, { result: {} })))
+      return end
+    }
+    const one = call('ag1', 'c1')
+    const other = call('stranger', 'c2')
+    await new Promise(r => setTimeout(r, 5))
+    await dialog()
+    seen.push(state())
+    // that one begins to run: only the known agent's is left
+    await E.raw('tool.run', { tool: 'Bash', tool_use_id: 'c2' })
+    seen.push(state())
+    await E.raw('session.state', { status: 'busy' })
+    seen.push(state())
+    // two calls of one agent: the first runs, the dialog is the second's
+    const two = call('ag1', 'c3', 'Read')
+    await new Promise(r => setTimeout(r, 5))
+    await dialog()
+    await E.raw('tool.run', { tool: 'Bash', tool_use_id: 'c1' })
+    seen.push(state())
+    for (const end of [one, two, other]) end()
+    await Promise.all(calls)
+    seen.push(state())
+    return [seen.join(), seen.join() === 'running,waiting,running,waiting,running']
+  },
+  async a_state_at_rest_starts_no_clock(E) {
+    // loaded again between turns: an open dialog, or agents at work alone, is no turn of the main loop
+    await E.turnStart()
+    await create(E, 'session')
+    await E.turnComplete()
+    await E.everyTick()
+    await E.reload()
+    await E.raw('session.state', { status: 'waiting', waitingFor: 'dialog open' })
+    await E.everyTick()
+    const rest = (E.bar('session').pausedAt ?? null) !== null
+    E.$.session.info = async () => ({ state: { status: 'busy' } })
+    await E.reload()
+    await E.everyTick()
+    return [`paused ${rest} at a dialog, ${(E.bar('session').pausedAt ?? null) !== null} when the session says busy at the start`, rest && (E.bar('session').pausedAt ?? null) === null]
+  },
+  async every_end_of_a_bar_leaves_the_wait_out(E) {
+    // an answer finishes a bar whose steps are all done, and so does the end of a turn: the hour it stood is no work
+    const took = p => Math.round((p.endedAt - p.startedAt - (p.pausedMs ?? 0)) / 1000)
+    const seen = []
+    for (const end of ['answer', 'turn']) {
+      await E.turnStart()
+      await create(E, 'session', [S('One', st('A', 'done'), st('B', 'active'))])
+      const from = E.bar('session')
+      for (let i = 0; i < 20; i++) (E.tick(1000), await E.everyTick())
+      const done = [S('One', st('A', 'done'), st('B', 'done'))]
+      E.$.__update({ ref: { key: 'plans' }, initial: [] }, l => l.map(p => ({ ...p, stages: done, state: end === 'answer' ? 'needs_input' : 'running', pausedAt: from.startedAt + 20_000 })))
+      E.tick(3600_000)
+      if (end === 'answer') await E.submit()
+      else await E.turnComplete()
+      seen.push(`${E.bar('session').state} ${took(E.bar('session'))} s`)
+      await E.command('progress-clear')
+    }
+    return [seen.join(', '), seen.join() === 'done 20 s,done 20 s']
+  },
+  async only_an_answer_asks(E) {
+    await create(E)
+    await E.turnComplete(undefined, 'aborted', 'Shall I go on?')
+    const cut = E.bar('t').state
+    await E.turnComplete(undefined, 'answer', 'Shall I go on?')
+    return [`cut off ${cut}, answered ${E.bar('t').state}`, cut === 'running' && E.bar('t').state === 'needs_input' && E.sounds.length === 1]
+  },
+  async a_list_takes_the_plans_place(E) {
+    // nothing tells how far an approved plan is; the list Claude makes of it does
+    await E.turnStart()
+    await E.exitPlan({ result: { plan: '# Login\n\n1. Read the form\n2. Change it\n3. Test it' } })
+    const before = E.plans().map(p => p.id).join()
+    await E.spawn('ag1', 'Look around')
+    await E.taskTool('TaskCreate', { subject: 'Read the form' }, { task: { id: '1' } })
+    await E.agentTool('ag1', 'Grep')
+    await E.everyTick()
+    const after = E.plans()
+    return [`${before} -> ${after.map(p => p.id)}; agents ${after[0].agents?.map(a => `${a.id}:${a.tool}`)}`, before === 'plan' && after.map(p => p.id).join() === 'tasks' && after[0].agents?.[0]?.tool === 'Grep']
+  },
+  async a_step_keeps_what_claude_said_of_it(E) {
+    await E.turnStart()
+    const make = (id, minutes, description) => E.taskTool('TaskCreate', { subject: `Step ${id}`, description, metadata: { minutes } }, { task: { id } })
+    await make('1', 0.2, 'Set API_KEY=sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789 in the file')
+    await make('2', 'soon')
+    await make('3', 100000)
+    await make('4', -1)
+    await E.taskTool('TaskUpdate', { taskId: '4', metadata: { minutes: 2 } })
+    const steps = E.bar('tasks').stages.flatMap(s => s.steps)
+    return [`${steps.map(s => s.said)}; ${steps[0].about}`, steps.map(s => String(s.said)).join() === '12,undefined,14400,120' && !steps[0].about.includes('abcdefghij')]
+  },
+  async steps_teach_their_own_times(E) {
+    await E.turnStart()
+    for (const id of ['1', '2', '3', '4']) await E.taskTool('TaskCreate', { subject: `Step number ${id}`, metadata: { minutes: 1 } }, { task: { id } })
+    const run = async (ids, n) => {
+      for (const id of ids) await E.taskTool('TaskUpdate', { taskId: id, status: 'in_progress' })
+      for (let i = 0; i < n; i++) (E.tick(1000), await E.everyTick())
+      for (const id of ids) await E.taskTool('TaskUpdate', { taskId: id, status: 'completed' })
+    }
+    await run(['1'], 15)
+    // the last two are checked off together: neither says how long it took
+    await run(['2'], 30)
+    await run(['3', '4'], 20)
+    await E.turnComplete()
+    await E.everyTick()
+    const past = await E.$.store.get('past')
+    const job = past?.jobs?.[0]
+    return [`${past?.steps?.map(s => `${s.t} ${s.s}/${s.c}`)}; job ${job?.s}, guesses ${job?.o}/${job?.n}`, past?.steps?.map(s => `${s.s}/${s.c}`).join() === '15/60,30/60' && job.o > 0 && job.n > 0]
+  },
+  async a_permission_dialog_is_no_time_of_a_step(E) {
+    await E.turnStart()
+    for (const id of ['1', '2']) await E.taskTool('TaskCreate', { subject: `Step number ${id}`, metadata: { minutes: 1 } }, { task: { id } })
+    const run = async n => {
+      for (let i = 0; i < n; i++) (E.tick(1000), await E.everyTick())
+    }
+    await run(15)
+    let end
+    const call = E.raw('tool.call', { tool: 'Bash', tool_use_id: 'c1' }, async () => (await new Promise(r => (end = r)), { result: {} }))
+    await new Promise(r => setTimeout(r, 2))
+    await E.raw('session.state', { status: 'waiting', waitingFor: 'permission prompt' })
+    await run(600)
+    await E.raw('session.state', { status: 'busy' })
+    await E.raw('tool.run', { tool: 'Bash', tool_use_id: 'c1' })
+    end()
+    await call
+    await E.taskTool('TaskUpdate', { taskId: '1', status: 'completed' })
+    await run(20)
+    await E.taskTool('TaskUpdate', { taskId: '2', status: 'completed' })
+    await E.turnComplete()
+    await E.everyTick()
+    const past = await E.$.store.get('past')
+    return [`steps ${past?.steps?.map(s => s.s)}, job ${past?.jobs?.[0]?.s}`, past?.steps?.map(s => s.s).join() === '15,20' && past.jobs[0].s === 35]
+  },
+  async agents_brought_from_a_plan_fold_away(E) {
+    await E.turnStart()
+    await E.exitPlan({ result: { plan: '# Login\n\n1. Read the form\n2. Change it' } })
+    await E.spawn('ag1', 'Look around')
+    await E.turnComplete('ag1')
+    await E.everyTick()
+    await E.taskTool('TaskCreate', { subject: 'Read the form' }, { task: { id: '1' } })
+    await E.everyTick()
+    const p = E.bar('tasks')
+    return [`agents ${p.agents?.map(a => a.state)}, done at ${p.agentsDoneAt}`, p.agents?.[0]?.state === 'done' && Boolean(p.agentsDoneAt)]
   },
 }

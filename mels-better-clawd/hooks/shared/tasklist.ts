@@ -40,10 +40,17 @@ const isFinished = (s: StepStatus) => s === 'done' || s === 'skipped'
 const fromItem = (v: unknown): StepStatus => (v === 'completed' ? 'done' : v === 'in_progress' ? 'active' : 'pending')
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
 
+// a bar that finishes while its clock stands (it waited on the person, or a turn nobody typed finished it): the time it stood
+// was no work, so it goes with the pauses before endedAt takes the clock's place
+export function unpaused(p: Plan, now: number): Plan {
+  return p.pausedAt == null ? p : { ...p, pausedAt: null, pausedMs: (p.pausedMs ?? 0) + Math.max(0, now - p.pausedAt) }
+}
+
 // one flat bar of kind todo
 function bar(id: string, title: string, steps: PlanStep[], prev: Plan | null, isFresh: boolean, now: number): Plan {
   const isAllDone = steps.length > 0 && steps.every(s => isFinished(s.status))
-  const keep = prev && !isFresh ? prev : null
+  const kept = prev && !isFresh ? prev : null
+  const keep = kept && isAllDone && kept.state !== 'done' ? unpaused(kept, now) : kept
   // a finished bar that goes on: the time it stood finished was no work
   const stood = keep?.state === 'done' && !isAllDone ? Math.max(0, now - (keep.pausedAt ?? keep.endedAt ?? now)) : null
   return {
@@ -148,6 +155,14 @@ function idOf(result: unknown): string | undefined {
   return typeof result === 'string' ? (/#(\d+)/.exec(result) ?? /\bid\W{0,3}(\d+)/i.exec(result))?.[1] : undefined
 }
 
+// the minutes a TaskCreate carries in its metadata, in seconds; nothing for what is no time of a step
+export function saidOf(input: Record<string, unknown>): number | undefined {
+  const v = obj(input.metadata)?.minutes
+  const m = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+  return Number.isFinite(m) && m > 0 ? Math.round(60 * Math.max(0.05, Math.min(240, m))) : undefined
+}
+const ABOUT_MAX = 160
+
 // the terminal's task tools. TaskCreate appends a pending step, TaskUpdate finds its step by task id (the result of
 // the create names it; with no id there, tasks count 1, 2, ... in creation order); TodoWrite sends the whole list
 export function fromTaskTools(prev: Plan | null, tool: 'TaskCreate' | 'TaskUpdate' | 'TodoWrite', input: Record<string, unknown>, now: number, result?: unknown): Plan | null {
@@ -170,7 +185,9 @@ export function fromTaskTools(prev: Plan | null, tool: 'TaskCreate' | 'TaskUpdat
     const ids = steps.map(st => Number(st.taskId)).filter(Number.isFinite)
     const taskId = idOf(result) ?? String((ids.length > 0 ? Math.max(...ids) : 0) + 1)
     const isFresh = prev === null || prev.state === 'done'
-    const step: PlanStep = { title, status: 'pending', substeps: [], taskId }
+    const said = saidOf(input)
+    const about = str(input.description, ABOUT_MAX)
+    const step: PlanStep = { title, status: 'pending', substeps: [], taskId, ...(said ? { said } : {}), ...(about && about !== title ? { about } : {}) }
     return bar(TASKS_ID, 'Tasks', isFresh ? [step] : [...steps, step], prev, isFresh, now)
   }
   // TaskUpdate
@@ -185,6 +202,8 @@ export function fromTaskTools(prev: Plan | null, tool: 'TaskCreate' | 'TaskUpdat
   } else {
     const renamed = str(input.subject, 120)
     if (renamed) st.title = renamed
+    const said = saidOf(input)
+    if (said) st.said = said
     if (next === 'completed') {
       if (!isFinished(st.status)) Object.assign(st, { status: 'done', doneAt: now })
     } else if (next === 'in_progress' || next === 'pending') {
