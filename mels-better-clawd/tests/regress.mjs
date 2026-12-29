@@ -1,7 +1,7 @@
 // the audit's cases after the fixes: each check states the behaviour the mod should have now. The cases that use only
 // shared code are in shared/regress-cases.mjs
 import { boot, S, st } from './engine.mjs'
-import { file, EXPECTED_STAYS_WIDTHS, three, create, withMachine, pct, labelOf, FIG, unpadded, stateOf, wordsIn, hasFigure, toRgb, luminance, contrast, over, walkAll, streamOf, waveAt, onBeat } from './shared/harness.mjs'
+import { file, EXPECTED_STAYS_WIDTHS, three, create, withMachine, pct, labelOf, FIG, unpadded, stateOf, wordsIn, toRgb, luminance, contrast, over, walkAll, streamOf, waveAt, onBeat } from './shared/harness.mjs'
 import shared from './shared/regress-cases.mjs'
 
 const C = {
@@ -1910,33 +1910,6 @@ const C = {
     const next = (await E.view('t')).track
     const ok = begins(first) === 'begin="-0.000s" begin="-0.000s"' && begins(mid) === 'begin="-0.037s" begin="-0.037s"' && mid !== next
     return [`at the move ${begins(first)}; 37 ms on ${begins(mid)}; 3 ms later a new source ${mid !== next}`, ok]
-  },
-  async main_loop_stream_has_no_speed_figure(E) {
-    // a streamed response of the main loop reaches the next hook whole and writes no speed state; the footer draws no
-    // tokens per second, and neither settings tab offers a row for it
-    let writes = 0
-    const write = E.$.__update
-    E.$.__update = function (a, fn) {
-      if (a.ref.key === 'speed') writes++
-      return write.call(this, a, fn)
-    }
-    const piece = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-    const pieces = [[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: 30 }, (_, i) => [piece, i === 0 ? 0 : 50])]
-    let passed
-    try {
-      passed = await E.stream(pieces, { outputTokens: 300 })
-    } finally {
-      E.$.__update = write
-    }
-    const isFigure = hasFigure(await E.footer('desktop', true))
-    const rows = []
-    await E.command('progress-settings')
-    for (const tab of ['progress', 'app']) {
-      await E.press(await E.pane('settings', 'desktop'), `tab-${tab}`)
-      const w = await E.pane('settings', 'desktop')
-      rows.push(w.some(n => n.type === 'Button' && ['speed', 'app-speed'].includes(n.props.key)) || w.some(n => n.type === 'Box' && ['row-speed', 'row-app-speed'].includes(n.props.key)))
-    }
-    return [`${passed.length} pieces passed on, ${writes} speed writes, figure ${isFigure}, speed rows ${rows.join()}`, passed.length === 32 && writes === 0 && !isFigure && rows.join() === 'false,false']
   },
   async closing_the_side_chat_ends_it(E) {
     // closed by the person, the side chat stops its answer and ends, as the app's own does; the last one can be opened

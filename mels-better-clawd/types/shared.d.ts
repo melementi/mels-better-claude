@@ -99,11 +99,9 @@ export type Plan = {
   // the main loop's model while the bar was last at work: its colour (hooks/shared/models.ts)
   model?: string
 }
-// the footer's tokens per second: the last figure (null before the first response) and whether a response streams now
-export type Speed = { rate: number | null; isLive: boolean }
 
-// the settings window's choices kept in the store: auto-close, the sounds, the footer's figure; rev counts the changes
-export type Prefs = { autoclose: boolean; sounds: boolean; speedShown: boolean; contextShown?: boolean; nextSteps?: 'off' | 'terminal' | 'everywhere'; promptButtons?: boolean; timeGuess?: boolean; shouldKnow?: boolean; lang?: string; rev: number }
+// the settings window's choices kept in the store: auto-close, the sounds and the rest; rev counts the changes
+export type Prefs = { autoclose: boolean; sounds: boolean; contextShown?: boolean; nextSteps?: 'off' | 'terminal' | 'everywhere'; promptButtons?: boolean; timeGuess?: boolean; shouldKnow?: boolean; lang?: string; rev: number }
 
 // the finer choices of the settings window (hooks/shared/tuning.ts): a model and an effort for each kind of request, and the
 // switches of single features
@@ -138,10 +136,9 @@ export type ViewProfile = {
   welcome: boolean
   tips: boolean
   status: boolean
-  // this mod's own: the plan bars, the agent rows under them, the footer's speed figure
+  // this mod's own: the plan bars, the agent rows under them
   bars: boolean
   agents: boolean
-  speed: boolean
   // the sudo figure, on a computer set up for it
   sudo: boolean
 }

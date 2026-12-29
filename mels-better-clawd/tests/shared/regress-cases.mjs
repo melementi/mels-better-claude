@@ -1,11 +1,7 @@
 // the harness cases that use only shared code, run by the regress.mjs of both mods
-import { readFileSync } from 'node:fs'
 import { boot, S, st } from '../engine.mjs'
 import { bare, modFiles, onDeclarations } from '../source.mjs'
 import { file, ENTRY, three, create, over } from './harness.mjs'
-
-// a mod that sets live.hasSpeed false has no tokens-per-second figure: its main loop's stream writes none
-const HAS_SPEED = !readFileSync(ENTRY, 'utf8').includes('live.hasSpeed = false')
 
 export default {
   async T09_new_title_same_bar(E) {
@@ -473,24 +469,6 @@ export default {
     const ok = at >= 0 && !E.procs[at].includes("O'Brien") && wav.includes("O'Brien") && wav.endsWith('decision.wav')
     return [`command quotes the path ${E.procs[at]?.includes("O'Brien")}, env ${wav.slice(-40)}`, ok]
   },
-  async footer_speed_is_not_written_twice(E) {
-    // response after response (an agent loop), the footer is written only when its figure changes, and the live
-    // figure at most once a second across responses: a write redraws the footer and the pictures by it
-    const writes = []
-    const orig = E.$.__update.bind(E.$)
-    E.$.__update = function (a, fn) {
-      const v = orig(a, fn)
-      if (a.ref.key === 'speed') writes.push({ at: performance.now(), v: JSON.stringify(v) })
-      return v
-    }
-    const piece = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-    const resp = n => [[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: n }, (_, i) => [piece, i === 0 ? 0 : 50])]
-    for (let i = 0; i < 3; i++) await E.stream(resp(30), { outputTokens: 300 })
-    const same = writes.filter((w, i) => i > 0 && w.v === writes[i - 1].v).length
-    const live = writes.filter(w => JSON.parse(w.v).isLive)
-    const quick = live.filter((w, i) => i > 0 && w.at - live[i - 1].at < 1000).length
-    return [`${writes.length} writes, ${same} the same as the one before, ${quick} live ones under a second apart`, HAS_SPEED ? writes.length > 0 && same === 0 && quick === 0 : writes.length === 0]
-  },
   async resting_teammate_survives_a_new_helper(E) {
     // a pane teammate resting between turns keeps its strip when the main loop starts another agent on that bar, so
     // its next turn still has a strip to wake
@@ -510,30 +488,22 @@ export default {
     const woken = strips()
     return [`helper started: ${withHelper}; teammate at work again: ${woken}`, withHelper === 'T:done C:running' && woken === 'T:running C:running']
   },
-  async footer_dims_when_a_wait_follows_a_write(E) {
-    // a zero-size chunk (a block's end, a server tool starting) writes the live figure just before the wait clock sees
-    // the wait: the dim figure still goes out on that tick, or the footer stays bright through the whole wait
-    const text = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-    await E.stream([[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: 30 }, (_, i) => [text, i ? 50 : 0])], { outputTokens: 300 })
-    // when the last text piece and the chunk after it arrive: the chunk comes inside the second that still counts as
-    // writing, the clock's tick just past it
-    const seen = {}
-    const marked = (name, chunk) => ({
-      ...chunk,
-      get kind() {
-        seen[name] ??= performance.now()
-        return chunk.kind
-      },
-    })
-    const pieces = Array.from({ length: 23 }, (_, i) => [i === 22 ? marked('text', text) : text, i ? 50 : 0])
-    const run = E.stream([[{ kind: 'engine', ref: 2 }, 0], ...pieces, [marked('chunk', { kind: 'engine', ref: 3 }), 900], [{ kind: 'engine', ref: 4 }, 800]], { outputTokens: 400 })
-    while (seen.chunk === undefined || performance.now() < Math.max(seen.chunk + 20, seen.text + 1050)) await new Promise(r => setTimeout(r, 5))
-    const speed = () => E.$.__get({ ref: { key: 'speed' }, initial: null })
-    const written = speed()?.isLive
-    await E.everyTick()
-    const waiting = speed()?.isLive
-    await run
-    return [`after the chunk live ${written}; on the wait clock's tick live ${waiting}`, HAS_SPEED ? written === true && waiting === false : written === undefined && waiting === undefined]
+  async main_loop_stream_passes_whole_and_draws_nothing(E) {
+    // a streamed response of the main loop reaches the next hook whole and writes no state: nothing is drawn anew by it
+    const writes = []
+    const write = E.$.__update
+    E.$.__update = function (a, fn) {
+      writes.push(a.ref.key)
+      return write.call(this, a, fn)
+    }
+    const piece = { kind: 'text', index: 0, text: 'x'.repeat(36) }
+    let passed
+    try {
+      passed = await E.stream([[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: 30 }, () => [piece, 0])], { outputTokens: 300 })
+    } finally {
+      E.$.__update = write
+    }
+    return [`${passed.length} pieces passed on, state written: ${writes.join() || 'none'}`, passed.length === 32 && writes.length === 0]
   },
   async workflow_agent_loop_is_not_remote_and_counts_its_tokens(E) {
     // a workflow agent the list never shows: no loop heard of it in 6 s makes it remote; a response of its own loop
@@ -1322,7 +1292,7 @@ export default {
     const kept = new Map()
     const E = await boot(file, kept)
     await E.sessionEnd()
-    kept.set('view', JSON.stringify({ terminal: { agents: false, speed: false, notes: true, notices: true } }))
+    kept.set('view', JSON.stringify({ terminal: { agents: false, notes: true, notices: true } }))
     globalThis.ROOT = '/u/.claude/plugins/cache/mel-mods/any/1.0.0'
     try {
       await E.sessionStart()

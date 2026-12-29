@@ -53,7 +53,7 @@ export async function withMachine(set, run) {
   }
 }
 export const pct = async (E, id) => (await E.view(id)).alt.match(/\d+%/)?.[0]
-// what a drawn Button keyed `key` reads, and whether the footer shows the tokens-per-second figure
+// what a drawn Button keyed `key` reads
 export const labelOf = (nodes, key) => nodes.find(n => n.type === 'Button' && n.props?.key === key)?.props.label
 // the desktop pads the Buttons over its pictures with figure spaces; the words are what is left
 export const FIG = String.fromCharCode(0x2007)
@@ -127,7 +127,6 @@ export const firstCheck = async E => {
   // the timer starts the check and returns; the check runs on
   for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0))
 }
-export const hasFigure = nodes => nodes.some(n => n.type === 'Text' && (n.children ?? []).join('').includes('tok/s'))
 // every element of a drawn tree, flat
 // WCAG 2.x contrast of two colours, and a colour laid over another at some opacity, as a browser paints them
 export const toRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))

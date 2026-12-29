@@ -10,7 +10,6 @@ import { settleSide } from './side-chat'
 import { tuned, loadTuning } from './tuned'
 import { noteCall, noteBrief, noteWords } from './scout'
 import { tickSudo } from './sudo'
-import { lastSpeed, speedLabel, newMeter, WRITE_EVERY_MS, SHOW_EVERY_MS, isWaiting, endStretch, average, sofar, see, finish } from './speed-meter'
 import { live } from './live'
 import { AGENTS, PLAN_ID, parsePlan, isNextTask, pointAt, carryDone, afresh, resting, hasRunningAgents } from './plan-model'
 import { FOLD_MS } from './agent-view'
@@ -20,10 +19,9 @@ import { restorePlans, saveAtEnd } from './saved'
 import { syncPast, syncScout } from './looks'
 import { resetNext, suggestNext } from './suggest'
 import type { NextStepsCard } from './state'
-import type { Speed, Plan, AgentRun } from '../../types'
+import type { Plan, AgentRun } from '../../types'
 
 const plans = atom({ plugin: 'mels-better-clawd', key: 'plans' } as const, [])
-const speed = atom({ plugin: 'mels-better-clawd', key: 'speed' } as const, { rate: null, isLive: false } as Speed)
 const nextSteps = atom({ plugin: 'mels-better-clawd', key: 'nextSteps' } as const, null as NextStepsCard | null)
 
 type Input<N extends keyof Events> = Parameters<Events[N]>[1]
@@ -128,12 +126,9 @@ export async function sessionEnded($: EngineInterface, e: Input<'session.end'>) 
   try {
     if (e.sessionId === live.shownSession) await saveAtEnd($)
   } finally {
-    // even when the bound cut the save short: the timer must keep off the wiped state, and the host wipes the
-    // footer's figure with it, so the next one is written again even if it reads the same
+    // even when the bound cut the save short: the timer must keep off the wiped state
     live.endedSession = e.sessionId
     live.shownSession = ''
-    lastSpeed.label = ''
-    lastSpeed.at = -Infinity
   }
 }
 
@@ -468,82 +463,14 @@ export async function* watchStep($: EngineInterface, e: Input<'turn.step'>, send
     return result
   }
 
-  // without the figure the main loop's text is all that is read
-  if (!live.hasSpeed) {
-    const own = send()
-    const texts = new Map<number, string>()
-    for await (const c of own) {
-      if (c.kind === 'text') texts.set(c.index, (texts.get(c.index) ?? '') + c.text)
-      yield c
-    }
-    const result = await own.result
-    noted(texts, result)
-    return result
-  }
-
-  // the main conversation's response, timed piece by piece for the footer's tokens per second; the footer is written
-  // at most once a second, and only when what it reads changes
-  const m = newMeter()
-  const show = (value: Speed, isFinal = false) => {
-    const label = `${speedLabel(value)}|${value.isLive}`
-    m.shown = label
-    // the figure turned off in the window: only a response's final figure is written, so the desktop is not drawn
-    // anew every second for a figure nobody sees
-    if (!live.isSpeedShown && !isFinal) return
-    const t = performance.now()
-    if (label === lastSpeed.label || (!isFinal && t - lastSpeed.at < WRITE_EVERY_MS)) return
-    lastSpeed.label = label
-    lastSpeed.at = t
-    void update($, speed, () => value).catch(() => {})
-  }
-  const stream = send()
-  // no piece comes while the response waits, so a clock looks in: a wait dims the figure instead of leaving it bright
-  // (written at once: the wait is seen only on this tick, so a write held back here would leave it bright)
-  const wait = $.clock.every(SHOW_EVERY_MS, () => {
-    const t = performance.now()
-    if (!isWaiting(m, t)) return
-    endStretch(m)
-    if (m.shown !== '') show({ rate: average(e.model, sofar(m, t)), isLive: false }, true)
-  })
-  let stop: { tokens: number | null; t: number } | null = null
-  let isStopped = false
+  // of the main loop only the text is read
+  const own = send()
   const texts = new Map<number, string>()
-  try {
-    for await (const c of stream) {
-      if (c.kind === 'text') texts.set(c.index, (texts.get(c.index) ?? '') + c.text)
-      const t = performance.now()
-      if (c.kind === 'stop') {
-        stop = { tokens: c.usage?.output_tokens ?? null, t }
-      } else {
-        see(m, c, t)
-        if (t - m.shownAt >= SHOW_EVERY_MS) {
-          const now = sofar(m, t)
-          const rate = average(e.model, now)
-          // live while the response's own writing is being measured; dim while it thinks out of sight
-          if (rate !== null) {
-            m.shownAt = t
-            show({ rate, isLive: m.visibleFrom !== null })
-          }
-        }
-      }
-      yield c
-    }
-    const result = await stream.result
-    noted(texts, result)
-    if (stop) {
-      // the tools the API ran itself are known once the response is whole, each with when it started and ended; one
-      // whose result never came waited until the end
-      const uses: { startedAt: number; endedAt?: number }[] = result.serverToolUses ?? []
-      const end = uses.length > 0 ? await $.clock.now() : 0
-      const waited = uses.reduce((sum, u) => sum + (u.endedAt ?? end) - u.startedAt, 0)
-      if (stop.tokens !== null) finish(m, e.model, stop.tokens, stop.t - waited, uses.length > 0)
-      show({ rate: average(e.model), isLive: false }, true)
-      isStopped = true
-    }
-    return result
-  } finally {
-    wait.cancel()
-    // a response cut short leaves the average of those that finished, dimmed
-    if (!isStopped && m.shown !== '') show({ rate: average(e.model), isLive: false }, true)
+  for await (const c of own) {
+    if (c.kind === 'text') texts.set(c.index, (texts.get(c.index) ?? '') + c.text)
+    yield c
   }
+  const result = await own.result
+  noted(texts, result)
+  return result
 }

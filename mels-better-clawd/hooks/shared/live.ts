@@ -55,9 +55,6 @@ export const live = {
   isSuggestingSkills: true,
   isAutoClose: true,
   isSoundOn: true,
-  isSpeedShown: true,
-  // the mod has the tokens-per-second figure: the terminal mod has it, this one does not
-  hasSpeed: true,
   isContextShown: true,
   // the settings window's tabs, which differ between the two mods: register.tsx says them
   tabs: [] as [SettingsTab, string][],

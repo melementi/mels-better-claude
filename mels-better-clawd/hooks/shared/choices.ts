@@ -23,11 +23,10 @@ const nextSteps = atom({ plugin: 'mels-better-clawd', key: 'nextSteps' } as cons
 // (kept in the store, so a new session keeps the choice); the seconds are the doneBarSeconds option in /config
 export const AUTOCLOSE = 'autoclose'
 
-// the settings window (the ⚙ in the footer, /progress-settings) turns auto-close, the sounds and the footer's
+// the settings window (the ⚙ in the footer, /progress-settings) turns auto-close, the sounds and the context
 // figure on and off: each choice is kept in the store, as auto-close always was, and holds at once with no reload. The
 // two options of /config (twinkle, doneBarSeconds) it sets the way the menu does, which reloads the mod
 export const SOUNDS = 'sounds'
-export const SPEED_SHOWN = 'speedShown'
 export const CONTEXT_SHOWN = 'contextShown'
 export const NEXT_STEPS = 'nextSteps'
 export const PROMPT_BUTTONS = 'promptButtons'
@@ -39,7 +38,7 @@ export const SHOULD_KNOW = 'shouldKnow'
 // the choices are written to $.state with every change: the footer and the window draw them again, and a reload of the
 // mod (an option set in the window) takes them back from there, even when the store cannot keep them (fromStore)
 export async function holdChoices($: EngineInterface) {
-  await update($, prefs, held => ({ autoclose: live.isAutoClose, sounds: live.isSoundOn, speedShown: live.isSpeedShown, contextShown: live.isContextShown, nextSteps: live.nextStepsMode, promptButtons: live.isPromptButtonsOn, timeGuess: live.isGuessing, shouldKnow: live.isKnowOn, lang: live.langCode, rev: (held?.rev ?? 0) + 1 }))
+  await update($, prefs, held => ({ autoclose: live.isAutoClose, sounds: live.isSoundOn, contextShown: live.isContextShown, nextSteps: live.nextStepsMode, promptButtons: live.isPromptButtonsOn, timeGuess: live.isGuessing, shouldKnow: live.isKnowOn, lang: live.langCode, rev: (held?.rev ?? 0) + 1 }))
 }
 
 // the Next steps setting: kept in the store as the other choices are
@@ -55,14 +54,13 @@ export async function setNextSteps($: EngineInterface, mode: NextMode) {
     .catch(() => {})
 }
 
-export async function setChoice($: EngineInterface, key: typeof AUTOCLOSE | typeof SOUNDS | typeof SPEED_SHOWN | typeof CONTEXT_SHOWN | typeof PROMPT_BUTTONS | typeof TIME_GUESS | typeof SHOULD_KNOW, isOn: boolean) {
+export async function setChoice($: EngineInterface, key: typeof AUTOCLOSE | typeof SOUNDS | typeof CONTEXT_SHOWN | typeof PROMPT_BUTTONS | typeof TIME_GUESS | typeof SHOULD_KNOW, isOn: boolean) {
   if (key === AUTOCLOSE) live.isAutoClose = isOn
   else if (key === PROMPT_BUTTONS) live.isPromptButtonsOn = isOn
   else if (key === TIME_GUESS) live.isGuessing = isOn
   else if (key === SHOULD_KNOW) live.isKnowOn = isOn
   else if (key === SOUNDS) live.isSoundOn = isOn
-  else if (key === CONTEXT_SHOWN) live.isContextShown = isOn
-  else live.isSpeedShown = isOn
+  else live.isContextShown = isOn
   if (key === TIME_GUESS && !isOn) {
     looks.clear()
     await update($, plans, list => list.map(withoutSaid))
@@ -80,7 +78,6 @@ export async function loadChoices($: EngineInterface) {
   const held = await read($, prefs)
   live.isAutoClose = held ? held.autoclose : (await fromStore($, AUTOCLOSE)) !== false
   live.isSoundOn = held ? held.sounds : (await fromStore($, SOUNDS)) !== false
-  live.isSpeedShown = held ? held.speedShown : (await fromStore($, SPEED_SHOWN)) !== false
   live.isContextShown = held ? held.contextShown !== false : (await fromStore($, CONTEXT_SHOWN)) !== false
   const mode = asNextMode(held?.nextSteps ?? (held ? undefined : await fromStore($, NEXT_STEPS)))
   // a choice moved in from the time of one mod for both

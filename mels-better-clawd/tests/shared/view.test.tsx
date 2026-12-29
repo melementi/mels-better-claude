@@ -75,6 +75,8 @@ test('the pure rules', () => {
   expect(hidesResult(full, row)).toBe(false)
   expect(presetOf(clean)).toBe('clean')
   expect(presetOf({ ...clean, bars: false })).toBe(null)
+  // a session that goes on through an update holds the old profile, with a key that is gone
+  expect(presetOf({ ...full, speed: true } as never)).toBe('full')
   expect(asView({ terminal: { tools: 'odd', bars: false, time: 'x' }, app: 3, backdrop: 'odd' })).toEqual({ terminal: { ...full, bars: false }, app: full, backdrop: 'off' })
   expect(asView(undefined)).toEqual(DEFAULT_VIEW)
 })
