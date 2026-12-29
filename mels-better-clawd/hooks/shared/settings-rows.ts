@@ -198,11 +198,11 @@ export function progressSections(
       rows: [
         flagRow($, 'plain', 'Performance mode', `Turns off every animation of this mod: plain bars and agent rows${live.plainStill}. All of it works as before`, true, redraw),
         { key: 'twinkle', title: w.fx, about: w.fxd, isOn: live.isTwinkling, isLive: !t0.flags.plain, press: () => setOption($, 'twinkle', !live.isTwinkling) },
-        { key: 'speed', title: w.sp, about: isSpeedDrawn ? w.spd.replace('{v}', speedLabel(s).replaceAll(FIGURE_SPACE, '')) : `Off for this screen: see the ${screen} tab`, isOn: live.isSpeedShown, press: () => setChoice($, SPEED_SHOWN, !live.isSpeedShown) },
+        ...(live.hasSpeed ? [{ key: 'speed', title: w.sp, about: isSpeedDrawn ? w.spd.replace('{v}', speedLabel(s).replaceAll(FIGURE_SPACE, '')) : `Off for this screen: see the ${screen} tab`, isOn: live.isSpeedShown, press: () => setChoice($, SPEED_SHOWN, !live.isSpeedShown) }] : []),
         ...own.footer,
         { key: TIME_GUESS, title: 'Haiku titles and time estimates', about: 'Each step and each agent has a small Haiku of its own that looks at it now and then (every 45 s to 3 min), apart from your conversation; off, the bars keep their own names and usual times', isOn: live.isGuessing, press: () => setChoice($, TIME_GUESS, !live.isGuessing) },
         ...own.looks,
-        { key: PROMPT_BUTTONS, title: w.pb, about: w.pbd, isOn: live.isPromptButtonsOn, press: () => setChoice($, PROMPT_BUTTONS, !live.isPromptButtonsOn) },
+        ...(live.hasPromptButtons ? [{ key: PROMPT_BUTTONS, title: w.pb, about: w.pbd, isOn: live.isPromptButtonsOn, press: () => setChoice($, PROMPT_BUTTONS, !live.isPromptButtonsOn) }] : []),
         ...(live.isVoiceShown ? [flagRow($, 'voice', 'Voice button', 'Beside the send button', live.isPromptButtonsOn)] : []),
         flagRow($, 'modelColors', 'Model colours', 'Bars and rows wear the colour of their model. Off, all wear one'),
         flagRow($, 'stepLine', 'Step at work', 'A line under the bar for what is worked on now'),
@@ -272,7 +272,7 @@ export function displayRows($: EngineInterface, key: 'terminal' | 'app', p: View
       rows: [
         flag('bars', 'Plan bars', 'Progress bars above the prompt'),
         flag('agents', 'Agent rows', 'A row for each subagent under its bar'),
-        flag('speed', 'Speed figure', 'Tokens per second in the footer, while Speed is on'),
+        ...(live.hasSpeed ? [flag('speed', 'Speed figure', 'Tokens per second in the footer, while Speed is on')] : []),
         ...(hasSudo ? [flag('sudo', 'Sudo status', 'Whether sudo is granted, and the time left')] : []),
         ...own,
       ],

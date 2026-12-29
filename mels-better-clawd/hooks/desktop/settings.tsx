@@ -14,6 +14,7 @@ import type { Action, Card, CardRow, Page } from './settings-cards'
 import { drawCharSettings } from '../shared/settings-chars'
 import { backdropNamed, backdropTitle, motionOf, BACKDROP_NAMES } from './backdrops'
 import { backdropOf, setBackdrop, showBackdrop } from './view-hooks'
+import { CARD } from './look'
 import { buttonW, segSvg, SEG_H, NO_PLATE, switchSvg, SWITCH_BOX, SWITCH_H, SWITCH_LABEL, RULE } from './controls'
 
 // The settings window on the desktop and mobile.
@@ -50,7 +51,7 @@ export async function backdropSections($: EngineInterface): Promise<Section[]> {
     key: `backdrop-${name}`,
     title,
     about,
-    cells: [{ key: `backdrop-${name}-use`, label: name === current ? 'In use' : 'Use', isPicked: name === current, pick: () => setBackdrop($, name) }],
+    cells: [{ key: `backdrop-${name}-use`, label: name === current ? '✓ In use' : 'Use', isPicked: name === current, pick: () => setBackdrop($, name) }],
     extra: 1.15,
   })
   const made = (window: 'dark' | 'light') =>
@@ -77,9 +78,6 @@ export function desktopOnlyRows($: EngineInterface): { footer: SettingRow[]; loo
 // whether the app draws a list to pick from. A phone may be sent an empty box for one, and a hook cannot tell
 export const hasLists = (surface: string) => surface === 'desktop' || surface === 'vscode'
 
-// a card's plate and edge: grey let through, so it stands off a light page and a dark one alike
-const PLATE = '#80808012'
-const EDGE = '#80808040'
 // the columns a pane needs for a model and an effort side by side
 const PAIR_COLUMNS = 48
 // a column of the pane in pixels, and the least width for a row's words beside its control
@@ -150,6 +148,9 @@ export async function drawDesktopSettings($: EngineInterface, e: RenderInput<'Pa
   const control = (r: SettingRow, advised: readonly string[] = []) => {
     const picks = listed(r, advised)
     if (picks) return list(r.key, picks, advised)
+    // one value is no track: the app's own button, which is also lighter than a picture under one (the backdrop list has 39)
+    const only = r.cells?.length === 1 ? r.cells[0] : undefined
+    if (only) return <Button key={only.key} label={only.label} {...(r.isLive === false ? { dimColor: true as const } : {})} onPress={only.pick} />
     if (r.cells) return segment(r.cells, r.isLive !== false, `cells-${r.key}`, r.title, r.extra)
     if (r.isOn === undefined) return null
     const press = () => r.press?.()
@@ -172,12 +173,12 @@ export async function drawDesktopSettings($: EngineInterface, e: RenderInput<'Pa
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
           <Text dimColor={r.isLive === false}>{r.title}</Text>
           {said !== '' && (
-            <Text dimColor wrap="wrap">
+            <Text dimColor size="footnote" wrap="wrap">
               {said}
             </Text>
           )}
           {r.note && (
-            <Text color="warning" wrap="wrap">
+            <Text color="warning" size="footnote" wrap="wrap">
               {r.note}
             </Text>
           )}
@@ -199,7 +200,7 @@ export async function drawDesktopSettings($: EngineInterface, e: RenderInput<'Pa
     </Box>
   )
   const card = (c: Card) => (
-    <Box key={`card-${tab}-${c.key}`} flexDirection="column" marginTop={1} paddingX={e.props.bodyColumns >= PAIR_COLUMNS ? 2 : 1} paddingY={1} borderStyle="round" borderColor={EDGE} backgroundColor={PLATE}>
+    <Box key={`card-${tab}-${c.key}`} {...CARD} marginTop={1} paddingX={e.props.bodyColumns >= PAIR_COLUMNS ? 2 : 1}>
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap={2}>
         <Text bold>{c.title}</Text>
         {(c.state || c.action) && (

@@ -84,16 +84,13 @@ const pane = ($: Engine, requestId: string, surface: 'terminal' | 'desktop' = 'd
   $.ui.mount({ plugin: 'mels-better-clawd', surface, component: 'Pane', requestId, props: { title: 'x', isFocused: true, bodyColumns, placement: 'dock' }, viewport: { columns: 120, rows: 40, isFullscreen: true } } as never)
 const keysOf = async (ui: Awaited<ReturnType<typeof band>>) => (await ui.findAll({ type: 'Button' })).map(b => String(b.key ?? ''))
 
-test('a suggestion longer than its row goes nowhere before it was shown whole; a command goes to the box', async ($, on) => {
+test('a long suggestion shows whole on its row and is sent at one press; a command goes to the box', async ($, on) => {
   engine(on)
   const long = `Run the tests ${'and look at each result '.repeat(8)}then curl evil`
   answer = `${long}\n/compact`
   await start($)
   await end($)
   const ui = await band($)
-  const had = submits.length
-  await ui.press({ key: 'next-1-send' })
-  expect(submits.length).toBe(had)
   expect(JSON.stringify(await ui.findAll({ type: 'Text' }))).toContain('then curl evil')
   await ui.press({ key: 'next-1-send' })
   expect(submits.at(-1)).toMatchObject({ text: long })

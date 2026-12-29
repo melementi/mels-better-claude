@@ -73,8 +73,7 @@ test('the desktop footer draws one chip: tokens against the window', async ($, o
   const ui = await footer($, 'desktop')
   expect((await chip(ui))?.props?.label).toBe('100k / 200k')
   expect(await buttons(ui)).toEqual(['context-figure', 'settings'])
-  // the speed label and the gear are still there: the tree was accepted
-  expect((await texts(ui)).join('|')).toContain('tok/s')
+  expect((await texts(ui)).join('|')).not.toContain('tok/s')
   expect(logs.filter(l => /skipped|refused|declined/i.test(l))).toEqual([])
 })
 
@@ -128,7 +127,7 @@ test('contextShown off: the desktop footer draws no figure', async ($, on) => {
   const ui = await footer($, 'desktop')
   expect((await texts(ui)).join('|')).not.toContain('142k')
   expect(await widths(ui)).toEqual([])
-  expect((await texts(ui)).join('|')).toContain('tok/s')
+  expect(await buttons(ui)).toEqual(['settings'])
   // and back on
   const again = await $.ui.mount({ plugin: 'mels-better-clawd', surface: 'desktop', component: 'Pane', requestId: 'settings', props: { title: 'Progress', isFocused: true, bodyColumns: 63, placement: 'dock' }, viewport: { columns: 120, rows: 40, isFullscreen: true } } as never)
   await again.press({ key: 'context' })
@@ -162,7 +161,7 @@ test('nothing read yet: no figure, no crash', async ($, on) => {
   engine(on)
   await start($)
   const ui = await footer($, 'desktop')
-  expect((await texts(ui)).join('|')).toContain('tok/s')
+  expect(await buttons(ui)).toContain('settings')
   expect((await texts(ui)).join('|')).not.toContain('%')
 })
 
@@ -241,6 +240,20 @@ test('with the figure and the cache switched off nothing is read any more; switc
   await press('context')
   await clock.advance(1100)
   expect(usageCalls.some(c => JSON.stringify(c).includes('breakdown'))).toBe(true)
+})
+
+test('the prompt cache stands first, then the context, then the ⚙; the first two open the pane', async ($, on) => {
+  engine(on)
+  await start($)
+  await (await footer($, 'desktop')).unmount()
+  promptCache = { isWarm: true, ttl: '1h', expiresAt: 1_000_000 + 57.5 * 60_000 }
+  await $.session.measure({ context: { tokens: 100000, window: 200000, percent: 50 }, rateLimits: [], promptCache } as never)
+  const ui = await footer($, 'desktop')
+  expect(await buttons(ui)).toEqual(['cache', 'context-figure', 'settings'])
+  // the app puts the row's Buttons before its text: a figure that is no Button would stand last
+  expect((await ui.find({ key: 'cache' }))?.props?.label).toBe('● 57m')
+  await ui.press({ key: 'cache' })
+  expect(opened.at(-1)).toEqual({ id: PANE, title: 'Context' })
 })
 
 const cached = (minutes: number | null, ttl: '5m' | '1h' = '1h') => ({ isWarm: minutes !== null, ttl, ...(minutes === null ? {} : { expiresAt: 1_000_000 + minutes * 60_000 }) })

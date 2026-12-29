@@ -1,20 +1,19 @@
 // "You should know" on the desktop: when a turn is looked at, the one fork that looks, the note above the prompt and the
-// pane that explains it. The prompts and the reading of replies are in should-know.ts; register.tsx only wires the hooks.
+// explanation that opens in it. The prompts and the reading of replies are in should-know.ts; register.tsx only wires the hooks.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import { NAME } from '../name'
 import { ask } from '../shared/ask'
 import { draftSuggestion } from '../shared/next-card'
 import { openSide } from '../shared/side-chat'
 import { tuned } from '../shared/tuned'
 import { asTopics, explainPrompt, isDue, isRepeat, lookPrompt, newWatch, parseNote, surfacesAllow, withTopic } from './should-know'
 import { cleanPage } from '../shared/next-steps'
+import { CARD } from './look'
 import type { Watch } from './should-know'
 import { UPDATE_PLAN_TOOL, WRAP_UP_TOOL } from '../shared/tasklist'
 import type { KnowNote, KnowPage } from '../../types'
 
-export const KNOW_PANE = `${NAME}-know`
 const SEEN = 'knowSeen'
 const KNOWN = 'knowKnown'
 
@@ -31,11 +30,25 @@ let isLooking = false
 let lastLookAt = -Infinity
 // moves on when the person starts a turn or the session changes: a look that comes back later is dropped
 let round = 0
+// the look and the explanation still out: cut once nobody will read them
+let looking: AbortController | null = null
+let explaining: AbortController | null = null
+const cutBoth = () => {
+  looking?.abort()
+  explaining?.abort()
+  looking = explaining = null
+}
 
 export function resetKnow() {
   watch = null
   isLooking = false
   round++
+  cutBoth()
+}
+
+// a reload cut the request of an explanation that was still being written: the note offers to ask again
+export async function settleKnow($: EngineInterface) {
+  if ((await read($, knowPage))?.state === 'loading') await update($, knowPage, held => (held ? { ...held, state: 'failed' as const } : held))
 }
 
 export async function startWatch($: EngineInterface, isByPerson: boolean) {
@@ -44,7 +57,8 @@ export async function startWatch($: EngineInterface, isByPerson: boolean) {
   round++
   // the look still out is dropped by its round, and would leave this set for good
   isLooking = false
-  if ((await read($, knowNote)) !== null) await update($, knowNote, () => null)
+  cutBoth()
+  await hideNote($)
 }
 
 async function topics($: EngineInterface, key: string): Promise<string[]> {
@@ -90,27 +104,40 @@ export async function watchTurn($: EngineInterface, isOn: boolean, tool?: string
 async function look($: EngineInterface, w: Watch, mine: number) {
   const session = await $.session.id().catch(() => '')
   const [seen, known] = [await topics($, SEEN), await topics($, KNOWN)]
-  const reply = await ask($, 'know', lookPrompt(seen, known))
+  if (mine !== round) return
+  const cut = (looking = new AbortController())
+  const reply = await ask($, 'know', lookPrompt(seen, known), cut.signal)
   if (!reply.isAnswered) return
   const note = parseNote(reply.text)
   if (!note || isRepeat(note.text, [...seen, ...known])) return
   if (mine !== round || (await $.session.id().catch(() => '')) !== session) return
   w.isNoted = true
+  // it takes the place of the note held, and of the explanation being written for that one
+  explaining?.abort()
+  explaining = null
   await update($, knowNote, () => note)
   await keepTopic($, SEEN, note.text)
 }
 
-async function away($: EngineInterface) {
-  await update($, knowNote, () => null)
+async function hideNote($: EngineInterface) {
+  explaining?.abort()
+  explaining = null
+  if ((await read($, knowNote)) !== null) await update($, knowNote, () => null)
+  if ((await read($, knowPage)) !== null) await update($, knowPage, () => null)
 }
 
+// Learn more: the explanation opens under the note. It is asked for once; after that the button folds and shows it
 async function learnMore($: EngineInterface, note: KnowNote) {
+  const page = await read($, knowPage)
+  if (page?.note === note.text && page.state !== 'failed') return void (await update($, knowPage, held => (held ? { ...held, isFolded: !held.isFolded } : held)))
+  explaining?.abort()
+  const cut = (explaining = new AbortController())
   await update($, knowPage, () => ({ note: note.text, body: '', state: 'loading' as const }))
-  await away($)
-  await $.ui.open({ id: KNOW_PANE, title: note.tag, focus: true, closeOnEscape: true })
-  const reply = await ask($, 'know', explainPrompt(note.text)).catch(() => null)
+  const reply = await ask($, 'know', explainPrompt(note.text), cut.signal).catch(() => null)
   const body = reply?.isAnswered ? cleanPage(reply.text) : ''
-  // another note was opened meanwhile: the pane is its
+  // the note went meanwhile, or another took its place
+  if (explaining !== cut) return
+  explaining = null
   await update($, knowPage, held => (held?.note !== note.text ? held : { ...held, body, state: body === '' ? ('failed' as const) : ('ready' as const) }))
 }
 
@@ -118,19 +145,30 @@ async function learnMore($: EngineInterface, note: KnowNote) {
 export async function renderNote($: EngineInterface, e: Drawing, isOn: boolean) {
   const note = await read($, knowNote)
   if (!note || !isOn || e.surface === 'terminal') return null
-  const { Box, Button, Text } = $.ui.resolve(e)
+  const { Box, Button, Markdown, Text } = $.ui.resolve(e)
   const fail = (err: unknown) => void $.ui.log(`you should know: ${String(err)}`)
+  const held = await read($, knowPage)
+  const page = held?.note === note.text ? held : null
+  const isOpen = page !== null && page.isFolded !== true
   return (
-    <Box key="know" flexDirection="column" gap={1}>
-      <Text wrap="wrap">
-        <Text bold color={note.tag === 'Heads up' ? 'warning' : 'suggestion'}>{note.tag}</Text>
-        {`  ${note.text}`}
-      </Text>
-      <Box flexDirection="row" gap={1}>
-        <Button key="know-more" label="Learn more" onPress={() => void learnMore($, note).catch(fail)} />
-        {tuned().flags.sideChat ? <Button key="know-side" label="Ask in side chat" onPress={() => void openSide($, `Tell me more about this: ${note.text}`).catch(fail)} /> : null}
-        <Button key="know-known" plain dimColor label="Knew this" onPress={() => void keepTopic($, KNOWN, note.text).then(() => away($)).catch(fail)} />
-        <Button key="know-away" plain dimColor label="Dismiss" onPress={() => void away($).catch(fail)} />
+    <Box key="know" {...CARD} gap="xs">
+      <Box flexDirection="row" alignItems="center" gap={1}>
+        <Text size="footnote" weight="semibold" color={note.tag === 'Heads up' ? 'warning' : 'suggestion'}>{note.tag}</Text>
+        <Box flexGrow={1} />
+        <Button key="know-known" plain dimColor label="Knew this" onPress={() => void keepTopic($, KNOWN, note.text).then(() => hideNote($)).catch(fail)} />
+        <Button key="know-away" plain dimColor label="Dismiss" onPress={() => void hideNote($).catch(fail)} />
+      </Box>
+      <Text wrap="wrap">{note.text}</Text>
+      {isOpen && page.state === 'ready' ? (
+        <Box flexDirection="column" marginTop={1}>
+          <Markdown text={page.body} />
+        </Box>
+      ) : null}
+      {isOpen && page.state === 'failed' ? <Text color="warning" wrap="wrap">The explanation did not come through.</Text> : null}
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap={1} marginTop={1}>
+        <Button key="know-more" label={!isOpen ? 'Learn more' : page.state === 'loading' ? 'Explaining…' : page.state === 'failed' ? 'Try again' : 'Show less'} onPress={() => void learnMore($, note).catch(fail)} />
+        {tuned().flags.sideChat ? <Button key="know-side" label="Ask in side chat" onPress={() => void openSide($, `Tell me more about this: ${note.text}`, note).catch(fail)} /> : null}
+        {isOpen ? <Button key="know-ask" plain dimColor label="Ask in chat" onPress={() => void askInChat($, note.text).catch(fail)} /> : null}
       </Box>
     </Box>
   )
@@ -138,21 +176,4 @@ export async function renderNote($: EngineInterface, e: Drawing, isOn: boolean) 
 
 async function askInChat($: EngineInterface, note: string) {
   if (!(await draftSuggestion($, `About your note "${note}": `))) await $.ui.toast('Send or clear the message box first')
-}
-
-export async function renderKnowPane($: EngineInterface, e: Drawing) {
-  const page = await read($, knowPage)
-  const { Box, Button, Markdown, Text } = $.ui.resolve(e)
-  if (!page) return <Text dimColor>No note is open.</Text>
-  return (
-    <Box flexDirection="column" gap={1}>
-      <Text dimColor wrap="wrap">{page.note}</Text>
-      {page.state === 'ready' ? <Markdown text={page.body} /> : <Text dimColor>{page.state === 'loading' ? 'Writing the explanation…' : 'The explanation did not come through. You can ask in the chat instead.'}</Text>}
-      {page.state === 'loading' ? null : (
-        <Box flexDirection="row">
-          <Button key="know-ask" label="Ask in chat" onPress={() => void askInChat($, page.note).catch(() => {})} />
-        </Box>
-      )}
-    </Box>
-  )
 }

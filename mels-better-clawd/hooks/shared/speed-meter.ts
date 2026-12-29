@@ -136,8 +136,4 @@ export function finish(m: Meter, model: string, outputTokens: number, t: number,
   }
   if (ms >= 1000 && outputTokens >= 20) remember(model, { tokens: outputTokens, ms })
 }
-// the footer's settings control on the desktop: ⚙ asked for in its text form (U+FE0E), one colour with the chip the
-// desktop draws a footer Button as, where a font might pick a coloured emoji. The footer draws no pictures, only text
-// and Buttons, so an icon there is a character
-export const GEAR_TEXT = '⚙\uFE0E'
 export const speedLabel = (s: Speed) => `⚡ ${(s.rate === null ? '–' : s.rate < 10 ? s.rate.toFixed(1) : String(Math.round(s.rate))).padStart(3, FIGURE_SPACE)} tok/s`

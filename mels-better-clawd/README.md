@@ -18,7 +18,7 @@ Not affiliated with Anthropic.
 
 - [Plan bars](#what-it-shows) from the session's task list, Claude Code's task tools and approved plans.
 - Time left and share done, the step at work, and estimates that learn from your past work.
-- A row per subagent and teammate, in its model's colour, with a [side pane](#what-it-shows) for each.
+- A row per subagent and teammate, in its model's colour; a click opens the app's own panel for it.
 - Amber when Claude waits for you, red for a failed batch, a chime for a question and for a finish.
 
 **Help while you work**
@@ -26,12 +26,10 @@ Not affiliated with Anthropic.
 - [You should know](#you-should-know-desktop): a short note about a decision or risk you might miss (desktop).
 - [Next steps](#next-steps): prompts to send next, with Send, Side chat, Add to box, Give to an agent, Copy, Remove and Other ideas (off by default).
 - [Side chat](#side-chat): ask about the conversation without adding to it.
-- [Send and Voice buttons](#prompt-buttons) beside the message box.
 
 **Footer**
 
-- Speed in tokens per second.
-- [Tokens in use](#context-bar-desktop) with a Context pane, and [time left in the prompt cache](#prompt-cache-desktop) (desktop).
+- [Time left in the prompt cache](#prompt-cache-desktop) and [tokens in use](#context-bar-desktop), with a Context pane that shows what `/context` does (desktop).
 - [Sudo status](#sudo-status), for computers that grant sudo for a time.
 
 **Looks**
@@ -65,7 +63,7 @@ The mod makes no network calls of its own (**Install** on the terminal row, when
 
 ## Claude Code version
 
-The desktop app has its own copy of Claude Code (`/status` shows the version). Mods work there from 2.1.286, and in a terminal from 2.1.287. Everything described here needs 2.1.331 or later: before it there are no Send and Voice buttons, and before 2.1.323 no backdrops.
+The desktop app has its own copy of Claude Code (`/status` shows the version). Mods work there from 2.1.286, and in a terminal from 2.1.287. Everything described here was checked with 2.1.358; before 2.1.323 there are no backdrops.
 
 ## In a terminal
 
@@ -115,19 +113,16 @@ Type `/progress-settings`, or click the ⚙ in the footer (desktop app). A chang
 
 ### Progress tab
 
-The settings stand in cards: Appearance, Footer and message box, Agents, Finished bars, Chimes, Time estimates, Suggestions after an answer, and Side chat and notes. A setting that waits for another is dim, and the other one says so. Rows marked desktop are not on mobile.
+The settings stand in cards: Appearance, Footer, Agents, Finished bars, Chimes, Time estimates, Suggestions after an answer, and Side chat and notes. A setting that waits for another is dim, and the other one says so. Rows marked desktop are not on mobile.
 
 | Setting | Default | What it does |
 |---|---|---|
 | Performance mode | Off | Turns off every animation of the mod: plain bars and agent rows with a solid fill, no dots, slides or fades, and a still backdrop. Times, clocks, step marks and buttons work as before. While it is on, Effects and Animated and interactive wait; turn it off and they are as you left them |
 | Effects | On | Twinkling dots in the bars and agent rows |
-| Speed | On | Tokens per second in the footer |
 | Context bar (desktop) | On | Tokens in use in the footer |
 | Prompt cache (desktop) | On | Time left in the prompt cache, in the footer |
 | Haiku titles and time estimates | On | The small requests that title the work and judge the time left |
 | You should know (desktop) | On | The notes on long tasks |
-| Prompt buttons | On | Send and Voice beside the message box |
-| Voice button | On | Shown when the session has `/voice` |
 | Model colours | On | Bars and rows wear the colour of their model |
 | Step at work | On | The line under a bar for the current step |
 | Agents bar | On | A bar for agents that work outside a task list |
@@ -163,12 +158,12 @@ The recommended choices are the defaults:
 | Bar titles and time estimates | Haiku, Low | How often (Calm, Normal, Often), A look for each step (off), A look for each agent (on) |
 | Next steps | Same as this chat, Auto | |
 | You should know | Same as this chat, Auto | |
-| Side chat | Same as this chat, Auto | |
+| Side chat | Same as this chat, Low | |
 | Agents from Next steps | Same as this chat (model only) | |
 
 ### Desktop tab
 
-The [display profile](#display-profiles) of the desktop and mobile. A preset (Clean, Balanced, Full) sets every choice at once: tool calls (Full, Compact, Hidden), failed calls, working notes, task notices, plan bars, agent rows and the speed figure. Changing one of them can make the profile Custom. Sudo status appears once it is configured. The tab adds [Backdrop](#backdrop-desktop) and Animated and interactive.
+The [display profile](#display-profiles) of the desktop and mobile. A preset (Clean, Balanced, Full) sets every choice at once: tool calls (Full, Compact, Hidden), failed calls, working notes, task notices, plan bars and agent rows. Changing one of them can make the profile Custom. Sudo status appears once it is configured. The tab adds [Backdrop](#backdrop-desktop) and Animated and interactive.
 
 ### Claude Code tab
 
@@ -181,11 +176,11 @@ Claude Code's own display and notification settings, written as `/config` writes
 - **Lines of one bar.** The title and its counts (`2 of 7 steps · 3 agents at work`, on the desktop); the track over the whole width, where the pill at the head of the fill holds the time left and the share done (`~13m 41%`, `~1h 23m 8%`; whole minutes, and the time moves only once the estimate clearly did) and a mark stands where each step ends, as far along as it is expected to be (point at one for its name, on the desktop); the line of the step at work (`▸ Drawing the lanes … ~2m … 46% … step 3 of 7`, or `waiting for you`); then one line per agent with a small bar of its own, its time left riding on it and its share beside it. The small bars stand under each other. A window under 440 px leaves the small bars out.
 - **Progress by time.** A task bar's percent is time worked against time left, not a count of steps; the `plan` bar goes by its count. Treat it as rough.
 - **A look at every bar.** Small Haiku requests title the work and judge the time left. They never reach Claude.
-- **Plans from plan mode.** A plan approved through `ExitPlanMode` becomes the bar `plan`, with its stages and sub-steps. Nothing tells the mod which of them is done, so it stays until you close it; a list Claude makes with the task tools (`TodoWrite`, `TaskCreate`) takes its place, with its agents.
+- **Plans from plan mode.** A plan approved through `ExitPlanMode` becomes the bar `plan`, with its stages and sub-steps. On the desktop a click on its title opens the app's Plan pane with the whole plan. Nothing tells the mod which of them is done, so it stays until you close it; a list Claude makes with the task tools (`TodoWrite`, `TaskCreate`) takes its place, with its agents.
 - **Waiting on you.** A bar turns amber (`needs_input`) while `AskUserQuestion` or `ExitPlanMode` waits for you (whichever bar is at work), or when a turn ends on a question; your answer takes it back to work. On a managed computer (managed settings, or a Team or Enterprise login) Claude Code skips the hook that names the agent a permission dialog is for, so an agent's row says that it waits only when no other call could be the one that asks.
-- **Agent rows.** Every subagent and teammate gets one row under the bar it was started under (the mod's own `Agents` bar when no task is open): number, Haiku's title (the call's own name until there is one), its small bar, the tool in use, steps, time and tokens, e.g. `Explore … ~2m … 37% … Grep · 12 steps · 42s · 18k`. On a narrow width the row drops tokens first, then the tool. Teammates of a team sit under one team row and rest grey between their turns. Rows over the band's room collapse into `+N more agents · M done`. A finished row folds 5 s after its batch ends; a failed one stays red with `✕` and the word `failed` or `stopped`. An agent that ended without a `turn.complete` (killed, a reload) is settled from `$.agent.list()` every 5 s, so no row stays "running". A workflow agent the list never shows (a remote one) is taken as over only after 30 minutes of silence: no event reaches the mod when a workflow finishes, so its rows wait for that cap (any call, response or turn end of the agent restarts the 30 minutes, and a row whose loop is heard is a normal subagent row). A teammate resting between turns counts as alive: its bar does not auto-close.
-- **Agent pane.** Click a row to open that agent's side pane: task, model and effort, steps, time, tokens, the latest 12 calls of its timeline (older ones are counted), the messages sent to it and the replies that came back, and the start of its answer, which comes first once the agent is done. The pane follows the agent while it works and keeps the last data after the row folds away.
-- **Footer.** The main conversation's speed, `⚡ N tok/s`, as all tokens over all the time of the last minute of responses.
+- **Agent rows.** Every subagent and teammate gets one row under the bar it was started under (the mod's own `Agents` bar when no task is open): number, Haiku's title (the call's own name until there is one), its small bar, the tool in use, steps, time and tokens, e.g. `Explore … ~2m … 37% … Grep · 12 steps · 42s · 18k`. On a narrow width the row drops tokens first, then the tool. Teammates of a team sit under one team row and rest grey between their turns. Rows over the band's room collapse into `+N more agents · M done`; on the desktop a click on that line opens the app's Background tasks pane, which lists them all. A finished row folds 5 s after its batch ends; a failed one stays red with `✕` and the word `failed` or `stopped`. An agent that ended without a `turn.complete` (killed, a reload) is settled from `$.agent.list()` every 5 s, so no row stays "running". A workflow agent the list never shows (a remote one) is taken as over only after 30 minutes of silence: no event reaches the mod when a workflow finishes, so its rows wait for that cap (any call, response or turn end of the agent restarts the 30 minutes, and a row whose loop is heard is a normal subagent row). A teammate resting between turns counts as alive: its bar does not auto-close.
+- **A click on an agent row** opens the app's own panel for that agent, where you can follow and stop it. Where the app has none to show (mobile, or an agent it no longer knows), the mod's agent pane opens instead.
+- **Agent pane.** `/mel-agent n` opens the mod's own pane for an agent: task, model and effort, steps, time, tokens, the latest 12 calls of its timeline (older ones are counted), the messages sent to it and the replies that came back, and the start of its answer, which comes first once the agent is done. The pane follows the agent while it works and keeps the last data after the row folds away.
 - **Sounds.** Two play: a chime when a bar turns amber because it waits for your answer, including when a turn ends on a question (`decision.wav`), and one when a bar finishes (`done.wav`). Nothing plays on an error. The `error` state is reached only by the `Agents` bar, red while a finished batch holds a failed agent, and is silent: an agent's failure is Claude's to handle. Sounds can be turned off in the settings window.
 
 <details>
@@ -213,7 +208,7 @@ While a bar is at work, the list and each agent at work (up to 40) has a small `
 | `/progress-settings [tab]` | Opens the [settings window](#settings). |
 | `/side [question]` | Opens the side chat, and asks the question when there is one. |
 | `/mel-agents` | Lists the agents with the numbers their rows carry. |
-| `/mel-agent n` | Opens the pane of agent number `n`, as a click on its row does. |
+| `/mel-agent n` | Opens the mod's own pane of agent number `n`. |
 | `/mel-cli` | In a terminal session only: installs the [terminal mod](#in-a-terminal). `/mel-cli hide` hides the row about it, `/mel-cli show` brings it back. |
 
 ## Options
@@ -257,7 +252,6 @@ The desktop app and mobile share one profile, set in the **Desktop** tab of the 
 | Failed calls, Working notes, Task notices | off | on | on |
 | Plan bars | on | on | on |
 | Agent rows, with each agent's own task progress | on | on | on |
-| Speed figure | off | on | on |
 
 - **Never hidden:** questions Claude asks, plan approvals, interrupted calls, published artifacts, sent files and charts.
 - **Working notes** are messages Claude writes between tool calls. They show while the turn runs and fold once it has its answer; a turn that ends without one keeps them.
@@ -268,7 +262,7 @@ The desktop app and mobile share one profile, set in the **Desktop** tab of the 
 Claude Code's own mod of this name (`cc-plugin-you-should-know@builtin`) shows its notes in the terminal; in the desktop app we never saw it run (December 2026). This is our version for the app, written from what the built-in one does, no code copied.
 
 - **What it does.** While Claude works on a long task, a second look at the conversation asks for the one thing you would want to be told and may miss: a decision Claude made by itself, a result that may be wrong, something left behind, or how something works. Mostly nothing clears that bar and nothing shows. A note is one or two sentences above the message box, tagged `Heads up` or `You should know`.
-- **Buttons.** **Ask in side chat** asks about it there. **Learn more** opens a side pane with a short explanation (one more request), whose **Ask in chat** drafts a question into the message box and sends nothing. **Knew this** hides the note and keeps the subject from coming back. **Dismiss** only hides it. Your next message hides it too.
+- **Buttons.** **Ask in side chat** asks about it there. **Learn more** opens a short explanation in the note itself (one more request); **Show less** folds it, and **Ask in chat** beside it drafts a question into the message box and sends nothing. If the explanation does not come, **Try again** asks once more. **Knew this** hides the note and keeps the subject from coming back. **Dismiss** only hides it. Your next message hides it too.
 - **When it looks.** On the main thread only, after 8 tool calls and one minute of a turn; once more at the turn's end if that found nothing and 12 more calls followed; never twice within 3 minutes. The app's own task-list calls do not count.
 - **Where.** Only with the desktop app on the session and no terminal attached (a terminal has the built-in notes). Should Claude Code's own notes start to show in the app, turn this one off.
 - **Cost.** Each look is one fork of the conversation, without tools, on the session's model. It reads the conversation from the prompt cache, so it costs about what one more step of the turn does, and it counts toward your usage. The look does not enter the conversation.
@@ -283,7 +277,7 @@ Each row has more behind it:
 
 | Button | What it does |
 |---|---|
-| Send | Sends the suggestion as your message; a draft in the box stays. A slash command goes to the box instead, for you to run. One longer than its row is shown whole first, and a second press sends it |
+| Send | Sends the suggestion as your message; a draft in the box stays. A slash command goes to the box instead, for you to run. On the desktop a long one wraps, so you see all of what you send; on mobile one longer than its row is shown whole first, and a second press sends it |
 | Side chat | Asks about it in the side chat, apart from the conversation |
 | ⋯ Add to box | Puts it after the draft you have |
 | ⋯ Give to an agent | Starts a background agent on it, with the latest of the conversation as context. Its report is in its own pane |
@@ -294,7 +288,9 @@ Each row has more behind it:
 
 Based on next-steps-pretty by Thariq Shihipar (MIT; rebuilt from its README, no code copied).
 
-**When it runs.** At the end of a main-thread turn, when all of these hold: the setting allows the surface you have open, no subagent or teammate is running or waiting, the turn did not end on `AskUserQuestion` or on a wrap-up that asks something (the desktop app then shows a next-step box of its own), and the answer is at least `minAnswerChars` long. Otherwise it is skipped with no call. It runs only after a turn you started (typed at the box, from the Remote Control bridge or a Slack ping, or sent with the Send button); a `/loop` or scheduled firing, a cron wake-up inside a live session, a background-task notification and a peer or channel message never start one. It is also skipped in headless runs (`claude -p`), where no surface is attached, and while an agent is pending, running or waiting. A command suggestion (`/name`) is dropped unless the session has that command, and the model may answer `NONE`, which shows no card.
+**When it runs.** At the end of a main-thread turn, when all of these hold: the setting allows the surface you have open, no subagent or teammate is running or waiting, the turn did not end on `AskUserQuestion` or on a wrap-up that asks something (see below), and the answer is at least `minAnswerChars` long. Otherwise it is skipped with no call. It runs only after a turn you started (typed at the box, from the Remote Control bridge or a Slack ping, or sent with the card's Send button); a `/loop` or scheduled firing, a cron wake-up inside a live session, a background-task notification and a peer or channel message never start one. It is also skipped in headless runs (`claude -p`), where no surface is attached, and while an agent is pending, running or waiting. A command suggestion (`/name`) is dropped unless the session has that command, and the model may answer `NONE`, which shows no card.
+
+**The app's own box comes first.** When Claude ends a turn with the desktop app's next-step box and it asks you something, with buttons or with steps, this card stays away: no request is made, no card is drawn and no suggestion stands in the message box. A box that comes while the card is up, or while its request is still out, takes the card's place. A wrap-up that is a recap alone, was refused or failed, or for which the app says it draws no box, does not keep the card away.
 
 **Cost, honestly.** Each card is one model call (a fork of your conversation, no tools) that reads the whole conversation back from the prompt cache. It is cheap per call but not free, and it grows with the conversation. Haiku's looks, You should know, the side chat and agents started from the card call a model too. While the card is up its first row replaces the engine's own dim suggestion, which the engine has already generated as a model call of its own; that call is the engine's and this mod cannot turn it off. To stop the card, set Next steps to Off.
 
@@ -304,16 +300,9 @@ Suggestions are model text and are cleaned of escape sequences and hidden or con
 
 ## Side chat
 
-`/side <question>`, or Side chat on a suggestion or a note, opens a pane where you ask about the conversation without adding to it. The answer is written out as it comes; no tool runs, and Claude never sees any of it unless you press **Put in the message box** and send that. It is this mod's own pane: a mod cannot open the desktop app's built-in side chat. It is empty again after `/clear`, or in the next session.
+`/side <question>`, or Side chat on a suggestion or a note, opens a pane where you ask about the conversation without adding to it. The answer is written out as it comes; no tool runs, and Claude never sees any of it unless you press **Put in the message box** and send that. Opened from a note, it shows the note on top and answers about it. It is this mod's own pane: a mod cannot open the desktop app's built-in side chat. It ends as that one does: closing the pane stops an answer still being written and ends the chat, and **Reopen the last side chat** in an empty one brings it back. It is empty again after `/clear`, or in the next session.
 
-## Prompt buttons
-
-Beside the message box, two buttons:
-
-- **Send** (↑): sends what is in the box as your own message and clears it. It is not Enter: `@file` mentions and pasted images are not expanded, and a draft whose first word is a `/command` the session has is run as that command (`/compact`, `/clear`) rather than sent as text; a command-like `/name` the session lacks is not sent and the box is left as it is; other text that merely starts with a slash (`/etc/hosts is wrong`) is submitted as text, though the engine's own check may refuse it, which shows the usual toast and puts the draft back. Nothing happens on an empty box. Pressed while a turn runs, the engine handles it as it does a message submitted then. If the send fails or is refused (a Stop, a blocking hook, a limit), a toast says so and your draft is put back in the box; if you typed something new meanwhile, the old draft goes after it on a new line.
-- **Voice** (🎙): shown only when the session has the `voice` command. A press runs `/voice` as if you had typed it; if the session refuses, a toast says why. There is no lit "listening" state: the engine gives mods no dictation signal, and a guessed toggle would drift out of step.
-
-The **Prompt buttons** switch in `/progress-settings` turns both off; on by default. They need no model call.
+It runs on the session's model at low effort, for a quick answer. On some models a change of effort makes the first question read the whole conversation anew instead of from the prompt cache; if yours is one, pick **Auto** for it in the Models tab.
 
 ## Models and effort
 
@@ -321,17 +310,23 @@ The **Models** tab of `/progress-settings` picks a model (Same as this chat, Hai
 
 ## Context bar (desktop)
 
-On the desktop app the footer row under the message box, beside the model picker, also shows one chip with the tokens in use against what full means: `276k / 600k`. Full is the auto-compact window (the app's "Auto-compact at"), or the model's window where none is known. It is dim under 70 %, has a `▲` from 70 % and a `⚠` from 90 %. The app draws this row as text and chips only (a picture is dropped, a blank Button shows as an empty grey chip), so there is no drawn bar and no colour.
+On the desktop app the footer row under the message box, beside the model picker, shows the time left in the [prompt cache](#prompt-cache-desktop), then one chip with the tokens in use against what full means: `276k / 600k`, then the ⚙. Full is the auto-compact window (the app's "Auto-compact at"), or the model's window where none is known. The chip is dim under 70 %, has a `▲` from 70 % and a `⚠` from 90 %. The app draws this row as text and chips only, so there is no drawn bar.
 
-- Click the chip to open the **Context** pane: the session's tokens against its auto-compact window (`424k / 600k (71%)`) and one line for each live agent or teammate (running, waiting or idle) with its tokens and its share of its own window.
-- The settings window on the desktop (`/progress-settings`, or the ⚙) has a **Context bar** row to hide it; it is on by default.
+Click either figure to open the **Context** pane:
+
+- **Session.** The tokens in use against the auto-compact window (`424k / 600k (71%)`).
+- **What `/context` tells.** The model, the auto-compact window and where it comes from, a bar and a row for each category (system prompt, tools, memory files, messages, free space and so on), then the lists behind them: messages by kind and by tool, MCP tools, memory files, skills, agents and more. A list opens at a click, the heaviest first. Estimates show at once and exact counts take their place. **Count again** reads them anew; the pane does not do that by itself.
+- **Agents.** A line for each live agent or teammate (running, waiting or idle) with its model, its tokens and its share of its own window, amber from 70 % and red from 90 %. Click one to open the app's own panel for that agent.
+
+What it costs: no model call and no usage. The exact counts are the token-count requests `/context` itself makes, which are free and have a rate limit of their own. The chip comes from the engine's own `$.session.usage()` and the `session.measure` event, read again every second while Claude works and every 30 s between turns. The auto-compact window comes from local estimates (about 40 ms), read only while a desktop draws the chip: after a turn, when the model's window changes, and every 15 s (once a minute between turns).
+
+- The **Context bar** row in `/progress-settings` hides the chip; it is on by default.
 - If the window size is unknown only the tokens in use show; an agent with no window shows its tokens alone.
-- Data comes from the engine's own `$.session.usage()` and the `session.measure` event, read again every second while Claude works and every 30 s between turns. The auto-compact window comes from its `summary` breakdown (local estimates, about 40 ms), read only while a desktop draws the chip: after a turn, when the model's window changes, and every 15 s (once a minute between turns). No model calls, no token cost.
 - Desktop app only: mobile does not get it.
 
 ## Prompt cache (desktop)
 
-Beside it stands how long the conversation stays in the prompt cache, as `● 47m` in green, yellow in the last 10 minutes, red in the last 2 (seconds in the last minute), and a dim `○ cold` once it has expired, when your next message pays for the whole conversation again. A cache that lives 5 minutes goes from green to red at 2. It counts down between turns and starts again with each request (`hooks/shared/cache-figure.ts`).
+First in the footer stands how long the conversation stays in the prompt cache, as `● 47m` in green, yellow in the last 10 minutes, red in the last 2 (seconds in the last minute), and a dim `○ cold` once it has expired, when your next message pays for the whole conversation again. A cache that lives 5 minutes goes from green to red at 2. It counts down between turns and starts again with each request (`hooks/shared/cache-figure.ts`).
 
 - The **Prompt cache** switch in the Progress tab of `/progress-settings` on the desktop hides it; it is on by default.
 - It comes with the same read as the context figure: no model call, no token cost. It has no count of misses, as the engine tells a mod none.
@@ -352,7 +347,7 @@ For a computer that gives out passwordless sudo for a time, as a file in `/etc/s
 { "sudo": { "grant": "/etc/sudoers.d/example-grant", "timer": "example-grant.timer" } }
 ```
 
-(`~/.claude/mels-better-claude.json` and `~/.claude/mel-progress.json`, its old names, are still read, in that order.) The footer then says `sudo off` (dim), `sudo 1h 24m` (amber, the time left; seconds in the last minute) or `sudo on, no timer` (red: a grant that will not end by itself); on both screens it stands first in the footer row, left of the context figure. It looks every 5 s at the file's presence and reads the timer with `systemctl list-timers`; it never runs sudo and cannot grant, extend or revoke. The Sudo status switch in the Desktop tab hides it.
+(`~/.claude/mels-better-claude.json` and `~/.claude/mel-progress.json`, its old names, are still read, in that order.) The footer then says `sudo off` (dim), `sudo 1h 24m` (amber, the time left; seconds in the last minute) or `sudo on, no timer` (red: a grant that will not end by itself); the desktop app draws it after the footer's buttons. It looks every 5 s at the file's presence and reads the timer with `systemctl list-timers`; it never runs sudo and cannot grant, extend or revoke. The Sudo status switch in the Desktop tab hides it.
 
 ## Coming from mels-better-claude or mel-progress
 

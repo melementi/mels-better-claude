@@ -1,7 +1,8 @@
-import type { AgentInfo } from 'claude-code'
+import type { AgentInfo, SessionContextBreakdown } from 'claude-code'
 
 import { formatTokens } from '../shared/rows'
 import type { CtxReading } from '../shared/state'
+import type { CtxBreakdown, CtxGroup, CtxItem } from '../../types'
 
 // What the context bar and its pane say, apart from how they are drawn: no engine import, so a plugin test can read it.
 
@@ -68,3 +69,58 @@ export function ctxChip(r: CtxReading): string {
   if (f.text === '') return ''
   return f.hasBar ? `${CTX_MARK[f.level]}${f.text} / ${formatTokens(ctxMax(r))}` : f.text
 }
+
+// ---------- what /context shows ----------
+
+const WINDOW_FROM: Record<SessionContextBreakdown['autocompactSource'], string> = {
+  env: 'from CLAUDE_CODE_AUTO_COMPACT_WINDOW',
+  settings: 'from your settings',
+  clientdata: 'from your account',
+  experiment: 'from an experiment',
+  'model-default': "the model's default",
+  'unknown-model': 'for a model Claude Code does not know',
+  auto: "the model's own limit",
+}
+
+const sum = (items: readonly { tokens: number }[]) => items.reduce((n, x) => n + x.tokens, 0)
+// heaviest first; `tokens` and `count` where the engine tells them for more than it lists
+const group = (key: string, title: string, items: readonly CtxItem[] | undefined, tokens?: number, count?: number): CtxGroup[] =>
+  items === undefined || (items.length === 0 && !count) ? [] : [{ key, title, tokens: tokens ?? sum(items), count: count ?? items.length, items: [...items].sort((a, b) => b.tokens - a.tokens) }]
+
+// the engine's breakdown as the pane keeps it: the rows of /context and the lists under them, without its grid
+export function ctxBreakdown(b: SessionContextBreakdown, isExact: boolean): CtxBreakdown {
+  const m = b.messageBreakdown
+  const loaded = (isLoaded: boolean) => (isLoaded ? 'loaded' : 'on demand')
+  return {
+    state: isExact ? 'exact' : 'counting',
+    model: b.modelLabel ?? b.model,
+    max: b.rawMaxTokens,
+    compact: b.isAutoCompactEnabled
+      ? `Auto-compact window ${formatTokens(b.rawMaxTokens)}, ${WINDOW_FROM[b.autocompactSource] ?? b.autocompactSource}${b.autoCompactThreshold === undefined ? '' : ` · compacts at ${formatTokens(b.autoCompactThreshold)}`}`
+      : 'Auto-compact is off',
+    rows: b.categories.map(c => ({ name: c.name, tokens: c.tokens, color: c.color, kind: c.kind })),
+    groups: [
+      ...group('messages', 'Messages', m && [
+        { name: 'Tool results', tokens: m.toolResultTokens },
+        { name: 'Tool calls', tokens: m.toolCallTokens },
+        { name: 'Claude', tokens: m.assistantMessageTokens },
+        { name: 'You', tokens: m.userMessageTokens },
+        { name: 'Attachments', tokens: m.attachmentTokens },
+        { name: 'Redirected context', tokens: m.redirectedContextTokens },
+        { name: 'Other', tokens: m.unattributedTokens },
+      ].filter(x => x.tokens > 0)),
+      ...group('by-tool', 'Messages by tool', m?.toolCallsByType.map(t => ({ name: t.name, tokens: t.callTokens + t.resultTokens, note: `calls ${formatTokens(t.callTokens)}, results ${formatTokens(t.resultTokens)}` }))),
+      ...group('attachments', 'Attachments', m?.attachmentsByType),
+      ...group('mcp', 'MCP tools', b.mcpTools.map(t => ({ name: t.name, tokens: t.tokens, note: `${t.serverName}, ${loaded(t.isLoaded)}` }))),
+      ...group('memory', 'Memory files', b.memoryFiles.map(f => ({ name: f.path, tokens: f.tokens, note: f.type }))),
+      ...group('skills', 'Skills', b.skills?.skillFrontmatter.map(k => ({ name: k.name, tokens: k.tokens, note: k.pluginName ?? String(k.source) })), b.skills?.tokens, b.skills?.totalSkills),
+      ...group('commands', 'Slash commands', b.slashCommands && [], b.slashCommands?.tokens, b.slashCommands?.totalCommands),
+      ...group('agents', 'Custom agents', b.agents.map(a => ({ name: a.agentType, tokens: a.tokens, note: a.source }))),
+      ...group('system-tools', 'System tools', b.systemTools),
+      ...group('deferred', 'System tools on demand', b.deferredBuiltinTools?.map(t => ({ name: t.name, tokens: t.tokens, note: loaded(t.isLoaded) }))),
+      ...group('prompt', 'System prompt', b.systemPromptSections),
+    ],
+  }
+}
+
+export const ctxShare = (tokens: number, max: number) => (max > 0 ? `${((tokens / max) * 100).toFixed(1)}%` : '')

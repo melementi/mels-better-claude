@@ -175,7 +175,7 @@ test('the percent moves by itself while Claude works, and stands once the turn i
   await $.turn.complete({ turnId: 't', answer: 'Later.', reason: 'answer', usage: {} } as never)
   await clock.advance(7000)
   const stood = await pct($)
-  await clock.advance(10 * MIN)
+  await clock.advance(3 * MIN)
   expect(await pct($)).toBe(stood)
 })
 

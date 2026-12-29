@@ -41,23 +41,23 @@ const keys = async (ui: Awaited<ReturnType<typeof pane>>) => (await ui.findAll({
 const picked = async (ui: Awaited<ReturnType<typeof pane>>) =>
   (await ui.findAll({ type: 'Button' })).filter(b => String(b.key).startsWith('next-') && b.props?.variant === 'primary').map(b => String(b.key))
 
-test('desktop: Next steps segmented row, Off picked by default; Prompt buttons switch on', async ($, on) => {
+test('desktop: Next steps segmented row, Off picked by default, and no Prompt buttons switch', async ($, on) => {
   engine(on)
   await start($)
   const ui = await pane($, 'desktop')
   const all = await texts(ui)
   expect(all).toContain('Next steps')
-  expect(all).toContain('Prompt buttons')
+  expect(all).not.toContain('Prompt buttons')
   expect(all).toContain('Suggested prompts after an answer (one model call each)')
-  expect(all).toContain('Send and voice buttons beside the prompt')
-  expect(await keys(ui)).toEqual(expect.arrayContaining(['next-off', 'next-everywhere', 'promptButtons']))
+  expect(await keys(ui)).toEqual(expect.arrayContaining(['next-off', 'next-everywhere']))
+  expect(await keys(ui)).not.toContain('promptButtons')
   // the terminal is the other mod's: a card asked for there alone would never come
   expect(await keys(ui)).not.toContain('next-terminal')
   expect(await picked(ui)).toEqual(['next-off'])
   await ui.unmount()
 })
 
-test('desktop: pressing a cell and the switch changes the flag, prefs and store', async ($, on) => {
+test('desktop: pressing a cell and a switch changes the flag, prefs and store', async ($, on) => {
   engine(on)
   await start($)
   const ui = await pane($, 'desktop')
@@ -66,8 +66,8 @@ test('desktop: pressing a cell and the switch changes the flag, prefs and store'
   expect(saved.nextSteps).toBe('everywhere')
   await ui.press({ key: 'next-off' })
   expect(saved.nextSteps).toBe('off')
-  await ui.press({ key: 'promptButtons' })
-  expect(saved.promptButtons).toBe(false)
+  await ui.press({ key: 'sounds' })
+  expect(saved.sounds).toBe(false)
   await ui.unmount()
   // a fresh session reads the choice back from the session's prefs
   await start($)
@@ -86,12 +86,12 @@ test('desktop: the window asks room for the extra rows', async ($, on) => {
 })
 
 test('a saved choice in the store is restored', async ($, on) => {
-  engine(on, { nextSteps: 'everywhere', promptButtons: false })
+  engine(on, { nextSteps: 'everywhere', sounds: false })
   await start($)
   const ui = await pane($, 'desktop')
   expect(await picked(ui)).toEqual(['next-everywhere'])
   const alts = (await ui.findAll({ type: 'Svg' })).map(s => String(s.props.alt))
-  expect(alts).toContain('Prompt buttons: Off')
+  expect(alts).toContain('Sounds: Off')
   await ui.unmount()
 })
 

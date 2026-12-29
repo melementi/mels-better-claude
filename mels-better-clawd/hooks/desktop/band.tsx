@@ -3,24 +3,29 @@ import type { EngineInterface, RenderInput, RenderElement, Next } from 'claude-c
 import { agentNumbers } from '../shared/agent-pane'
 import { elapsed } from '../shared/rows'
 import { jobTitle, nowText } from '../shared/scout'
-import type { Plan, Speed } from '../../types'
+import type { Plan, CacheFigure } from '../../types'
+import type { CtxReading } from './context'
 import { twinkles, FIGURE_SPACE } from '../shared/state'
 import { planColor, STATE_GLYPH } from '../shared/colour'
-import { atHead } from '../shared/plan-model'
+import { PLAN_ID, atHead } from '../shared/plan-model'
 import { plural, hasSection, percent, leftLabel, stripAlt, countsText, timesAlt } from '../shared/shown'
-import { rowTargets, pressRow } from '../shared/agent-view'
+import { rowTargets } from '../shared/agent-view'
 import type { AgentView } from '../shared/agent-view'
 import { heldBy, foldPlan } from '../shared/runs'
 import { settleBy, hasContent } from '../shared/redraw'
 import { lastHead, waveFrom, drawn, trackSvg, TRACK_H } from './track'
 import { lastStrip, drawnRows, stripsSvg, sectionSvg, STRIP_STYLE, STRIP_STILL } from './strips'
 import { liveSource } from './svg-text'
+import { openAgent, openRest } from './open-agent'
+import { openPlan } from './native-pane'
 import { NO_PLATE, ROW_LABEL, foldChip, FOLD_W, FOLD_H } from './controls'
 
 // The band above the prompt on the desktop and mobile.
 
 const tick = atom({ plugin: 'mels-better-clawd', key: 'tick' } as const, 0)
-const speed = atom({ plugin: 'mels-better-clawd', key: 'speed' } as const, { rate: null, isLive: false } as Speed)
+// the footer's figures (hooks/desktop/context-bar.tsx writes them)
+const context = atom({ plugin: 'mels-better-clawd', key: 'context' } as const, null as CtxReading | null)
+const cache = atom({ plugin: 'mels-better-clawd', key: 'cache' } as const, null as CacheFigure | null)
 
 // the drawing maps of what no bar or agent holds any more
 export function pruneDesktop(held: ReturnType<typeof heldBy>) {
@@ -47,10 +52,11 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
   // a bar is a line of words (its title, its counts, the share, its buttons) with the track under it, as wide as the
   // band. Desktop reports ~8 CSS px per column; a few are kept so the picture never runs past the edge
   await read($, tick)
-  // read for its redraws only: the footer's figure changing asks the whole session to draw again, and a band that read
+  // read for their redraws only: a footer figure changing asks the whole session to draw again, and a band that read
   // nothing changed is handed back as it was last drawn. Rebuilt from that very source, a picture starts its glide
   // over (the pill went back to where it set off and slid again), and its clocks and stream run from the old time
-  await read($, speed)
+  await read($, context)
+  await read($, cache)
   const now = await $.clock.now()
   // a bar with agent strips gets a fold chevron before its ✕ (up folds, down shows), in a cell every row keeps so
   // the rows line up; wide enough for the desktop's own button, which a narrower cell squeezes to a dot
@@ -76,6 +82,8 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
         const strips = Svg
           ? rows.map((r, i) => {
               const target = targets[i] ?? null
+              const rest = r.key === '+' ? v?.hidden[0] : undefined
+              const press = target ? { key: target.key, open: () => openAgent($, target.id) } : rest ? { key: `more-${p.id}`, open: () => openRest($, rest.id, e.surface === 'desktop') } : null
               const picture = (
                 <Svg
                   key={`strip-${p.id}-${r.key}`}
@@ -86,11 +94,11 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
                 />
               )
               // a blank Button over the picture takes the press (the fold chip's way); figure spaces make it as wide as the row
-              return target ? (
+              return press ? (
                 <Box key={`row-${p.id}-${r.key}`} flexShrink={0}>
                   {picture}
                   <Box position="absolute" top={0} left={0} right={0} bottom={0} justifyContent="center" alignItems="center">
-                    <Button key={target.key} plain hover={NO_PLATE} label={ROW_LABEL(trackW)} onPress={() => pressRow($, target.id)} />
+                    <Button key={press.key} plain hover={NO_PLATE} label={ROW_LABEL(trackW)} onPress={press.open} />
                   </Box>
                 </Box>
               ) : (
@@ -119,7 +127,13 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
           <Box key={`bar-${p.id}`} flexDirection="column">
             <Box flexDirection="row" alignItems="center" gap={1}>
               <Text color={color}>{STATE_GLYPH[p.state]}</Text>
-              <Text wrap="truncate">{jobTitle(p)}</Text>
+              {p.id === PLAN_ID && e.surface === 'desktop' ? (
+                <Box flexShrink={1} minWidth={0}>
+                  <Button key="plan-open" plain label={jobTitle(p)} onPress={() => openPlan($)} />
+                </Box>
+              ) : (
+                <Text wrap="truncate">{jobTitle(p)}</Text>
+              )}
               {total >= 480 ? (
                 <Box flexShrink={0}>
                   <Text dimColor>{countsText(p)}</Text>

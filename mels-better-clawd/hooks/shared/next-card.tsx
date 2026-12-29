@@ -6,7 +6,7 @@ import { ask, recentTalk } from './ask'
 import { askedQuestion, commandsList, forkPrompt, parseSuggestions } from './next-steps'
 import type { Suggestion } from './next-steps'
 import { live } from './live'
-import { sendText } from './prompt-buttons'
+import { sendText } from './send'
 import { openSide } from './side-chat'
 import { WRAP_UP_TOOL } from './tasklist'
 import { tuned } from './tuned'
@@ -16,16 +16,22 @@ export const NEXT_MODES: readonly NextMode[] = ['off', 'terminal', 'everywhere']
 export const asNextMode = (v: unknown): NextMode => (NEXT_MODES.includes(v as NextMode) ? (v as NextMode) : 'off')
 
 const COMMANDS_CAP = 6000
-// whether a call hands the floor to the person already, so a turn that ended on it gets no suggestion: a question, or a
-// wrap-up that asks one (the app then shows a next-step box of its own; without a question it shows none)
-export const handsOver = (tool: string, input: Record<string, unknown>) => tool === 'AskUserQuestion' || (tool === WRAP_UP_TOOL && typeof input.ask === 'string' && input.ask.trim() !== '')
+const isGiven = (v: unknown) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' && !/^\s*(\[\s*\])?\s*$/.test(v))
+// a wrap-up that asks something: the app then shows a next-step box of its own; with a recap alone it shows none
+export const asksInBox = (input: Record<string, unknown>) => isGiven(input.ask) || isGiven(input.actions) || isGiven(input.steps)
+// whether a call hands the floor to the person already, so a turn that ended on it gets no suggestion
+export const handsOver = (tool: string, input: Record<string, unknown>) => tool === 'AskUserQuestion' || (tool === WRAP_UP_TOOL && asksInBox(input))
 
 // set while a fork is in flight (and from the moment a turn end is taken up), so a second turn end makes no second call
 let isForking = false
 let forkGen = 0
+let forking: AbortController | null = null
 export const forkInFlight = () => isForking
+// a request still out is cut, as nobody will read it
 export const resetFork = () => {
   forkGen++
+  forking?.abort()
+  forking = null
   isForking = false
 }
 
@@ -42,6 +48,7 @@ export async function fetchSuggestions($: EngineInterface, a: FetchArgs): Promis
   if (isForking) return []
   isForking = true
   const gen = forkGen
+  const cut = (forking = new AbortController())
   try {
     if (a.mode === 'off' || a.isHandedOver || a.answer.trim().length < a.minChars) return []
     const surfaces = await Promise.resolve().then(() => $.session.surfaces()).catch(() => [] as RenderSurface[])
@@ -54,7 +61,7 @@ export async function fetchSuggestions($: EngineInterface, a: FetchArgs): Promis
       .then(list => list.map(c => c.name))
       .catch(() => [] as string[])
     const count = tuned().nextCount
-    const result = await ask($, 'next', forkPrompt({ askedQuestion: askedQuestion(a.answer), commands: a.withSkills && names.length > 0 ? commandsList(names, COMMANDS_CAP) : undefined, count, avoid: a.avoid }))
+    const result = await ask($, 'next', forkPrompt({ askedQuestion: askedQuestion(a.answer), commands: a.withSkills && names.length > 0 ? commandsList(names, COMMANDS_CAP) : undefined, count, avoid: a.avoid }), cut.signal)
     if (!result.isAnswered) return []
     return parseSuggestions(result.text, new Set(a.withSkills ? names : []), count)
   } catch {
@@ -103,21 +110,14 @@ export type Card = { items: readonly Suggestion[]; open?: string; isBusy?: boole
 
 type Press = { surface: RenderSurface }
 
-// The card for the band: a head with its own two buttons, then a row per suggestion. Pressing the words (or their digit in
-// an empty box) drafts them; the buttons beside do more with it. `columns` is the band's width; rows are cut to it so the
-// card never runs past the bars on a narrow terminal
-export function renderCard($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0], card: Card, columns: number, act: CardActions, isWordsOnly: boolean) {
-  const { Box, Button, Text } = $.ui.resolve(e)
-  const { nextActions: hasActions, sideChat: hasSide } = tuned().flags
-  const isWide = columns >= 80
+// what each button of the card does, however the card is drawn. The words are a model's, shaped by whatever it read, so none
+// goes out that the row does not show whole (isShown), and a command goes to the box, where the person runs it
+export function cardPresses($: EngineInterface, act: CardActions, isShown: (text: string) => boolean) {
   const toast = (text: string) => Promise.resolve($.ui.toast(text)).catch(() => {})
   const draft = async (text: string) => {
     if (await draftSuggestion($, text)) await act.away()
     else await toast('The message box holds a draft already. "Add to box" under ⋯ puts this after it.')
   }
-  // the words are a model's, shaped by whatever it read, so none goes out that the row does not show whole, and a command
-  // goes to the box, where the person runs it
-  const isShown = (text: string) => card.open === text || !clipped.has(text)
   const showFirst = async (text: string) => {
     await act.toggle(text)
     await toast('This one is longer than its row. Read it whole, then press again.')
@@ -150,6 +150,17 @@ export function renderCard($: EngineInterface, e: Parameters<EngineInterface['ui
     const r = await $.ui.copy({ text, surface: press.surface })
     await toast(r.isCopied ? (live.isRemote ? 'Sent to your terminal' : 'Copied') : 'This screen did not take the copy')
   }
+  return { draft, send, aside, add, agent, copy }
+}
+
+// The card for the band: a head with its own two buttons, then a row per suggestion. Pressing the words (or their digit in
+// an empty box) drafts them; the buttons beside do more with it. `columns` is the band's width; rows are cut to it so the
+// card never runs past the bars on a narrow terminal
+export function renderCard($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0], card: Card, columns: number, act: CardActions, isWordsOnly: boolean) {
+  const { Box, Button, Text } = $.ui.resolve(e)
+  const { nextActions: hasActions, sideChat: hasSide } = tuned().flags
+  const isWide = columns >= 80
+  const { draft, send, aside, add, agent, copy } = cardPresses($, act, text => card.open === text || !clipped.has(text))
   // the terminal's are words alone, so a row of them stays one line
   const look = isWordsOnly ? { plain: true as const, dimColor: true } : {}
   // the two used most stand on the row where there is room for them, the others behind ⋯

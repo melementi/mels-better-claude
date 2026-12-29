@@ -1,6 +1,7 @@
 import { atom, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 import { DEFAULT_BACKDROP, asBackdrop } from './backdrop-names'
+import { live } from './live'
 import type { ViewPrefs, ViewProfile } from '../../types'
 
 // The display profiles: what the terminal and the app surfaces (desktop, mobile) each show, and how they are read. The
@@ -34,8 +35,9 @@ export function asView(value: unknown): ViewPrefs {
 }
 
 export function presetOf(p: ViewProfile): Preset | null {
-  for (const name of Object.keys(PRESETS) as Preset[])
-    if ((Object.keys(p) as (keyof ViewProfile)[]).every(k => p[k] === PRESETS[name][k])) return name
+  // a mod without the speed figure has no switch for it, so it cannot make a profile Custom
+  const keys = (Object.keys(p) as (keyof ViewProfile)[]).filter(k => k !== 'speed' || live.hasSpeed)
+  for (const name of Object.keys(PRESETS) as Preset[]) if (keys.every(k => p[k] === PRESETS[name][k])) return name
   return null
 }
 

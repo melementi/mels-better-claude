@@ -1,5 +1,6 @@
 import { atom, read } from 'claude-code'
 import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
+import { live } from './live'
 import { hasContent } from './redraw'
 import { cardFor } from './suggest'
 import type { NextStepsCard } from './state'
@@ -8,9 +9,9 @@ import type { NextStepsCard } from './state'
 
 const nextSteps = atom({ plugin: 'mels-better-clawd', key: 'nextSteps' } as const, null as NextStepsCard | null)
 
-export async function cardAbove($: EngineInterface, e: RenderInput<'AbovePrompt'>, drawNote: () => Promise<RenderElement | null>, isWordsOnly: boolean) {
+export async function cardAbove($: EngineInterface, e: RenderInput<'AbovePrompt'>, drawNote: () => Promise<RenderElement | null>, isWordsOnly: boolean, draw?: Parameters<typeof cardFor>[4]) {
   const shownCard = await read($, nextSteps)
-  const steps = shownCard && shownCard.items.length > 0 && !e.props.hasSurvey ? cardFor($, e, shownCard, isWordsOnly) : null
+  const steps = shownCard && shownCard.items.length > 0 && !live.isBoxUp && !e.props.hasSurvey ? cardFor($, e, shownCard, isWordsOnly, draw) : null
   const note = e.props.hasSurvey ? null : await drawNote()
   return steps && note ? $.ui.resolve(e).Box({ flexDirection: 'column', gap: 1, children: [note, steps] }) : (note ?? steps)
 }

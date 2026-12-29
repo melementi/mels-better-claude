@@ -120,7 +120,8 @@ export type Tuning = {
   flags: Record<'stepLooks' | 'agentLooks' | 'learn' | 'askAmber' | 'chimeAsk' | 'chimeDone' | 'modelColors' | 'stepLine' | 'agentsBar' | 'sideChat' | 'nextGhost' | 'nextActions' | 'voice' | 'motion' | 'cache' | 'plain' | 'listSteps' | 'shortLine', boolean>
 }
 // the side chat (hooks/shared/side-chat.tsx): its questions and answers, never part of the conversation
-export type SideTurn = { q: string; a: string; state: 'writing' | 'done' | 'failed' }
+// `about` is the note a question was asked about
+export type SideTurn = { q: string; a: string; state: 'writing' | 'done' | 'failed'; about?: { tag: string; text: string } }
 
 // what one kind of screen shows (hooks/shared/view.ts)
 export type ViewProfile = {

@@ -1,9 +1,9 @@
 import type { EngineInterface } from 'claude-code'
 import { live } from '../shared/live'
-import { DEFAULT_TUNING } from '../shared/tuning'
+import { DESKTOP_TUNING } from './defaults'
 import type { Duty, EffortPick, ModelPick } from '../shared/tuning'
 import { tuned, setTuning } from '../shared/tuned'
-import { AUTOCLOSE, SOUNDS, NEXT_STEPS, PROMPT_BUTTONS, SHOULD_KNOW, TIME_GUESS, setChoice, setNextSteps } from '../shared/choices'
+import { AUTOCLOSE, SOUNDS, NEXT_STEPS, SHOULD_KNOW, TIME_GUESS, setChoice, setNextSteps } from '../shared/choices'
 import { modelSections, capital } from '../shared/settings-rows'
 import type { Section, SettingRow } from '../shared/settings-rows'
 
@@ -33,7 +33,6 @@ type Place = { key: string; title: string; rows: readonly string[]; action?: Act
 
 // a row that does nothing while another is off, by their keys. The other one stands above it in the same card
 const NEEDS: Record<string, string> = {
-  'flag-voice': PROMPT_BUTTONS,
   stays: AUTOCLOSE,
   'flag-chimeAsk': SOUNDS,
   'flag-chimeDone': SOUNDS,
@@ -67,7 +66,7 @@ export function deal(sections: readonly Section[], places: readonly Place[]): Ca
 export const progressPage = (sections: readonly Section[]): Page => ({
   cards: deal(sections, [
     { key: 'look', title: live.words.g1, rows: ['flag-plain', 'twinkle', 'flag-modelColors', 'flag-stepLine', 'flag-askAmber'] },
-    { key: 'footer', title: 'Footer and message box', rows: ['speed', 'context', 'flag-cache', PROMPT_BUTTONS, 'flag-voice'] },
+    { key: 'footer', title: 'Footer', rows: ['context', 'flag-cache'] },
     { key: 'agents', title: 'Agents', rows: ['flag-agentsBar', 'rows'] },
     { key: 'finished', title: 'Finished bars', rows: [AUTOCLOSE, 'stays'] },
     { key: 'sounds', title: 'Chimes', rows: [SOUNDS, 'flag-chimeAsk', 'flag-chimeDone'] },
@@ -81,7 +80,7 @@ export const appPage = (sections: readonly Section[]): Page => ({
   cards: deal(sections, [
     { key: 'preset', title: 'Preset', rows: ['app-preset'] },
     { key: 'talk', title: 'Conversation', rows: ['app-tools', 'app-failed', 'app-notes', 'app-notices'] },
-    { key: 'bars', title: 'Bars and footer', rows: ['app-bars', 'app-agents', 'app-speed', 'app-sudo'] },
+    { key: 'bars', title: 'Bars and footer', rows: ['app-bars', 'app-agents', 'app-sudo'] },
     { key: 'backdrop', title: 'Backdrop', rows: ['app-backdrop', 'flag-motion'] },
   ]),
 })
@@ -105,7 +104,7 @@ const HAS_IT_ALL = 'It has the whole conversation already, read from the prompt 
 const ABOUT: Record<Duty, { title: string; about: string; why: string }> = {
   looks: { title: 'Bar titles and time estimates', about: 'Names the work and judges the time left', why: 'Many tiny requests, so the fastest and cheapest choice fits best' },
   know: { title: 'You should know', about: 'A second look at long tasks for what you might miss, and its Learn more', why: HAS_IT_ALL },
-  chat: { title: 'Side chat', about: 'Answers your /side questions in the side pane', why: HAS_IT_ALL },
+  chat: { title: 'Side chat', about: 'Answers your /side questions in the side pane', why: `${HAS_IT_ALL}, and a low effort answers sooner. On some models the first question then reads it all anew: pick Auto there` },
   next: { title: 'Next steps', about: 'Suggests what to send after an answer', why: HAS_IT_ALL },
   agent: { title: 'Agents from Next steps', about: 'Does a suggested task in the background. It takes a model alone', why: 'It does real work, so use the model you trust. Sonnet suits small, clear tasks' },
 }
@@ -117,14 +116,15 @@ function notesOn(duty: Duty, model: ModelPick, effort: EffortPick): string[] {
   if (duty === 'agent') return []
   if (duty === 'looks') return model === 'haiku' && (effort === 'low' || effort === 'auto' || effort === 'medium') ? [] : ['Asked many times while a bar is at work: a bigger model or a high effort uses up more of your limit']
   if (model !== 'session') return [`${capital(model)} gets only the latest part of the conversation`]
-  return effort === 'auto' ? [] : ['On some models, another effort than Auto makes the first request read the whole conversation anew']
+  // the recommended effort says so in its reason: no warning stands beside a tick
+  return effort === 'auto' || effort === DESKTOP_TUNING.duties[duty].effort ? [] : ['On some models, another effort than Auto makes the first request read the whole conversation anew']
 }
 
 // a card for every request the mod makes. `same` is the name of the session's own model in the lists, `hasNotes`
 // whether this screen has the switch for You should know, which turns it off again
 export function modelPage($: EngineInterface, same: string, hasNotes: boolean): Page {
   const t = tuned()
-  const best = DEFAULT_TUNING
+  const best = DESKTOP_TUNING
   const isNextOn = live.nextStepsMode !== 'off'
   const isOn: Record<Duty, boolean> = { looks: live.isGuessing, know: live.isKnowOn, chat: t.flags.sideChat, next: isNextOn, agent: isNextOn && t.flags.nextActions }
   const turnOn: Record<Duty, () => Promise<unknown>> = {

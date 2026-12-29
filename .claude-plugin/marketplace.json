@@ -8,7 +8,7 @@
     {
       "name": "mels-better-clawd",
       "source": "./mels-better-clawd",
-      "description": "Plan bars with the time left, the step at work and a small bar for every agent above the prompt in the Claude Code desktop app and on mobile, a display profile, next steps, prompt buttons and You should know notes"
+      "description": "Plan bars with the time left, the step at work and a small bar for every agent above the prompt in the Claude Code desktop app and on mobile, a display profile, next steps with a side chat, and You should know notes"
     },
     {
       "name": "mels-better-clawd-cli",

@@ -92,7 +92,7 @@ export async function loadChoices($: EngineInterface) {
   // an older version kept the first words of the person's requests there
   if (past !== null && typeof past === 'object' && 'turns' in past) await $.store.set(PAST, asKnown(past)).catch(() => {})
   live.isKnowOn = held ? held.shouldKnow !== false : (await fromStore($, SHOULD_KNOW)) !== false
-  live.isVoiceShown = (await hasVoiceCommand($)) === true
+  live.isVoiceShown = live.hasPromptButtons && (await hasVoiceCommand($)) === true
   live.voiceCheckedAt = await $.clock.now()
   // the language too, as the session last read it; register.tsx reads it again
   if (held?.lang) useLang(held.lang)
