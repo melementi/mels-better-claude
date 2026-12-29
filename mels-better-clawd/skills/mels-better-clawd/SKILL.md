@@ -12,7 +12,7 @@ The bars above the prompt are drawn from what the session already does; there is
 Where a bar's steps come from:
 - The desktop app's task list (`update_plan`): the bar `session`. A list sent with items replaces the steps, an empty one clears the bar; `advance`, `done` and `start` move within them. All steps done finishes the bar.
 - Claude Code's task tools (`TodoWrite`, `TaskCreate`, `TaskUpdate`): the bar `tasks`. A deleted task leaves the bar.
-- A plan approved in plan mode (`ExitPlanMode`): the bar `plan`.
+- A plan approved in plan mode (`ExitPlanMode`): the bar `plan`, until a list made with the task tools takes its place.
 - Subagents and teammates: a strip under the bar they were started under, one row each, with the tool in use and a clock.
 
 A move with no bar to move (a reload lost it) is ignored until the next full list.

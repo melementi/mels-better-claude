@@ -39,13 +39,15 @@ const isPast = (p: unknown): p is Past => {
 export function asKnown(v: unknown): Known {
   const held = (v !== null && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const list = (x: unknown) => (Array.isArray(x) ? x.filter(isPast).slice(-PAST_MAX) : [])
-  const [steps, turns] = [list(held.steps), list(held.turns)]
-  return { jobs: list(held.jobs), agents: list(held.agents), ...(steps.length > 0 ? { steps } : {}), ...(turns.length > 0 ? { turns } : {}) }
+  // small jobs stand under `small`: `turns` held the first words of the person's requests for a day, and is left behind
+  const [steps, small] = [list(held.steps), list(held.small)]
+  return { jobs: list(held.jobs), agents: list(held.agents), ...(steps.length > 0 ? { steps } : {}), ...(small.length > 0 ? { small } : {}) }
 }
 
 // what is known, set by register.tsx when the store was read and as things finish
-// steps: single steps of finished lists; turns: jobs done without a list (the terminal's short line)
-export type Known = { jobs: readonly Past[]; agents: readonly Past[]; steps?: readonly Past[]; turns?: readonly Past[] }
+// steps: single steps of finished lists; small: jobs done without a list (the terminal's short line), under Haiku's title
+// or none, never the person's words
+export type Known = { jobs: readonly Past[]; agents: readonly Past[]; steps?: readonly Past[]; small?: readonly Past[] }
 let known: Known = { jobs: [], agents: [] }
 export const setKnown = (k: Known) => {
   known = k
@@ -69,9 +71,17 @@ export function saidFactor(family: string): number {
 // nearer on average over the latest of them, TRIAL_JOBS at least, is used
 export const TRIAL_JOBS = 30
 let isBetter: boolean | null = null
+const tried = () => known.jobs.filter(p => p.o && p.n).slice(-2 * TRIAL_JOBS)
+// how that stands, for the settings window; '' before a first such job
+export function trialText(): string {
+  const n = tried().length
+  if (n === 0) return ''
+  if (n < TRIAL_JOBS) return `Claude's own minutes on trial: ${n} of ${TRIAL_JOBS} jobs`
+  return isSaidBetter() ? "Claude's own minutes in use: they came closer" : "Claude's own minutes not in use: they came no closer"
+}
 export function isSaidBetter(): boolean {
   if (isBetter !== null) return isBetter
-  const both = known.jobs.filter(p => p.o && p.n).slice(-2 * TRIAL_JOBS)
+  const both = tried()
   const off = (f: (p: Past) => number) => both.reduce((n, p) => n + Math.abs(Math.log(f(p) / p.s)), 0)
   return (isBetter = both.length >= TRIAL_JOBS && off(p => p.n ?? p.s) < off(p => p.o ?? p.s))
 }

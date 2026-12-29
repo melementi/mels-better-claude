@@ -1,6 +1,6 @@
 // The one thing this mod draws in a terminal once the terminal bars are in a mod of their own: a row that says so, with
 // a button that installs it. It needs nothing the running mod sets up: a few `$` calls of its own, else next(e).
-import type { CommandRunInput, EngineInterface, Next, RenderInput, RenderSurface } from 'claude-code'
+import type { CommandRunInput, EngineInterface, Next, RenderElement, RenderInput, RenderSurface } from 'claude-code'
 
 import { installPlugin } from '../shared/install'
 import { hasContent } from '../shared/redraw'
@@ -92,7 +92,7 @@ async function pressNotNow($: EngineInterface) {
   $.ui.invalidate('ui.render')
 }
 
-export async function renderNotice($: EngineInterface, e: RenderInput<'AbovePrompt'>, next: Next<'ui.render', RenderInput<'AbovePrompt'>>) {
+export async function renderNotice<E extends RenderInput<'AbovePrompt'>>($: EngineInterface, e: E, next: (e: E) => Promise<RenderElement>) {
   if (e.surface !== 'terminal' || !isStarted || hasSeenCli || e.props.hasSurvey || (await isOff($))) return next(e)
   if ((hasSeenCli = await hasCli($))) return next(e)
   const { Box, Text, Button } = $.ui.resolve(e)

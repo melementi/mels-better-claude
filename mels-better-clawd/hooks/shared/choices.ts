@@ -87,7 +87,10 @@ export async function loadChoices($: EngineInterface) {
   live.nextStepsMode = live.nextModes.includes(mode) ? mode : 'off'
   live.isPromptButtonsOn = held ? held.promptButtons !== false : (await fromStore($, PROMPT_BUTTONS)) !== false
   live.isGuessing = held ? held.timeGuess !== false : (await fromStore($, TIME_GUESS)) !== false
-  setKnown(asKnown(await fromStore($, PAST)))
+  const past = await fromStore($, PAST)
+  setKnown(asKnown(past))
+  // an older version kept the first words of the person's requests there
+  if (past !== null && typeof past === 'object' && 'turns' in past) await $.store.set(PAST, asKnown(past)).catch(() => {})
   live.isKnowOn = held ? held.shouldKnow !== false : (await fromStore($, SHOULD_KNOW)) !== false
   live.isVoiceShown = (await hasVoiceCommand($)) === true
   live.voiceCheckedAt = await $.clock.now()

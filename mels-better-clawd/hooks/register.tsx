@@ -15,7 +15,7 @@ import { runs } from './shared/runner'
 import { AGENTS } from './shared/plan-model'
 import { shownAgents, stripBudget, canFold } from './shared/agent-view'
 import { readWords } from './shared/words'
-import { startSession, resumeSession, everySecond, sessionEnded, startTurn, endTurn, afterTurn, submitted, received, sessionState, sessionLoads, toolStarted, toolEnded, messageSent, planUpdated, wrappedUp, asked, planApproved, agentSpawned, permissionAsked, toolRunning, permissionDenied, watchStep } from './shared/events'
+import { startSession, resumeSession, everySecond, sessionEnded, startTurn, endTurn, afterTurn, submitted, received, sessionState, sessionLoads, toolStarted, toolEnded, callOver, messageSent, planUpdated, wrappedUp, asked, planApproved, agentSpawned, permissionAsked, toolRunning, permissionDenied, watchStep } from './shared/events'
 import { heldBy, dropPlan, mirrorTasks, foldDue, syncModel } from './shared/runs'
 import { holdChoices, loadChoices } from './shared/choices'
 import { saveNow } from './shared/saved'
@@ -131,13 +131,13 @@ export const register: Register = (on, options) => {
     if (!live.isRunner) return next(e)
     const call = await toolStarted($, e)
     if (!e.agentId) await watchTurn($, live.isKnowOn, e.tool).catch(() => {})
-    if (!call) return next(e)
     let ran: Awaited<ReturnType<typeof next>> | undefined
     try {
       ran = await next(e)
       return ran
     } finally {
-      await toolEnded($, e, call, ran)
+      if (call) await toolEnded($, e, call, ran)
+      else callOver(e)
     }
   })
 

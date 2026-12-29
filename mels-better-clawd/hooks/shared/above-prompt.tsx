@@ -1,5 +1,5 @@
 import { atom, read } from 'claude-code'
-import type { EngineInterface, RenderElement, RenderInput, Next } from 'claude-code'
+import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
 import { hasContent } from './redraw'
 import { cardFor } from './suggest'
 import type { NextStepsCard } from './state'
@@ -16,7 +16,7 @@ export async function cardAbove($: EngineInterface, e: RenderInput<'AbovePrompt'
 }
 
 // with no bars to draw: the card alone, over what is drawn beneath
-export async function drawCardAlone($: EngineInterface, e: RenderInput<'AbovePrompt'>, next: Next<'ui.render', RenderInput<'AbovePrompt'>>, card: RenderElement | null) {
+export async function drawCardAlone($: EngineInterface, e: RenderInput<'AbovePrompt'>, next: (e: RenderInput<'AbovePrompt'>) => Promise<RenderElement>, card: RenderElement | null) {
   if (!card) return next(e)
   const { Box } = $.ui.resolve(e)
   const under = await next(e)
