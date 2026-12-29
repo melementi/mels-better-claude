@@ -24,7 +24,7 @@ node -r ./b64-polyfill.cjs look.mjs             # writes look.html: the bars as 
 
 Compiling writes `.mjs` files into `shared/` too, so `sync.test.mjs` and the sync script come first, never after a compile in this folder.
 
-`shared/` holds the cases that use only shared code; `scripts/sync-shared.mjs` copies it into the CLI mod's repo, so a case there runs in both mods (`const SURFACE` in a plugin test picks the mod's own surface). `regress.mjs` and `scenarios.mjs` run their own cases and `shared/regress-cases.mjs` / `shared/scenario-cases.mjs`, written with `shared/harness.mjs`. `MOVED.md` lists where every case went when the terminal code left this mod.
+`shared/` holds the cases that use only shared code; `scripts/sync-shared.mjs` copies it into the CLI mod's repo, so a case there runs in both mods (`const SURFACE` in a plugin test picks the mod's own surface). `regress.mjs` and `scenarios.mjs` run their own cases and `shared/regress-cases.mjs` / `shared/scenario-cases.mjs`, written with `shared/harness.mjs`.
 
 Run the harness scripts with `node -r ./b64-polyfill.cjs` (Node before 25 lacks `Uint8Array.prototype.toBase64`, which the mod uses; the engine has it).
 

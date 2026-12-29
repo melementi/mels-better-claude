@@ -375,7 +375,7 @@ The repository holds this plugin in its `mels-better-clawd/` folder and the mark
 
 - **Shared code** (`hooks/shared/`, `tests/shared/`, `types/shared.d.ts` and `sounds/`) is edited here only. Commit here first, then run `node scripts/sync-shared.mjs <terminal mod folder>` from the repository root, then commit there, so that its `COPY.json` names the commit. `node scripts/sync-shared.mjs --check <terminal mod folder>` compares the two.
 - **Tests**: see `tests/README.md`: `claude plugin test mels-better-clawd` and the offline harness (`node -r ./b64-polyfill.cjs regress.mjs`, prints `all passed`).
-- **Release order** for the split: publish the terminal mod's repository first and try it from a local copy of the marketplace that has its entry. Then push that entry, the `renames` line and the desktop mod together, in one push, and rename this repository to `mels-better-clawd`. An entry pushed any earlier would offer the terminal mod next to the old mod, which runs every session. Never create a repository under the old name `mels-better-claude` again: that would break GitHub's redirect for people who added the marketplace under it.
+- **Old name**: never create a repository under `mels-better-claude` again. That would break GitHub's redirect for people who added the marketplace under it.
 
 ## Credits and license
 
