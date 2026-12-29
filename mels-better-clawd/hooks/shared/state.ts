@@ -13,7 +13,9 @@ export const FIGURE_SPACE = String.fromCharCode(0x2007)
 // with no dots, no glide, pulse or morph; every word, mark, tip, button and clock stays. It wins over the twinkle
 // option and the backdrop's motion, which keep their own choice for when it is off again
 export const isPlain = () => tuned().flags.plain
-export const twinkles = () => live.isTwinkling && !isPlain()
+// nothing moves: Performance mode, or Claude Code's Reduce motion, which leaves the drawing as it is but still
+export const isStill = () => isPlain() || live.isMotionReduced
+export const twinkles = () => live.isTwinkling && !isStill()
 
 // the session's context as the engine last read it: `window` is the model's whole context, `limit` the auto-compact
 // window the session is measured against (never larger)

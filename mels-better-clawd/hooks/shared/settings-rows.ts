@@ -220,7 +220,7 @@ export function progressSections(
         flagRow($, 'chimeDone', 'Chime on the finish', 'When a bar is done', live.isSoundOn),
         flagRow($, 'askAmber', 'Amber on a question', 'A bar turns amber when an answer ends on a question'),
         flagRow($, 'learn', 'Learn from past work', 'Keeps how long jobs and agents took on this computer, for better estimates'),
-        { key: 'forget', title: 'What was learnt', about: `${getKnown().jobs.length} jobs and ${getKnown().agents.length} agents`, cells: [{ key: 'forget-now', label: 'Forget', isPicked: false, pick: () => forgetPast($) }], extra: 1.15 },
+        { key: 'forget', title: 'What was learnt', about: `${getKnown().jobs.length} jobs${getKnown().turns?.length ? `, ${getKnown().turns?.length} small ones` : ''} and ${getKnown().agents.length} agents`, cells: [{ key: 'forget-now', label: 'Forget', isPicked: false, pick: () => forgetPast($) }], extra: 1.15 },
       ],
     },
     {

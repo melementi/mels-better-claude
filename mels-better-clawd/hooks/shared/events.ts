@@ -2,8 +2,8 @@
 import { atom, update, read } from 'claude-code'
 import type { EngineInterface, Events, TurnUsage, TurnStepResult } from 'claude-code'
 import { NAME } from '../name'
-import { recordMessage, recordToolStart, recordList, recordToolEnd, recordSpawn, recordLoop, recordStepUsage, recordTurnEnd, seedDetails, reconcileAgents, nameOf, isTeammate } from './agents'
-import { SESSION_ID, UPDATE_PLAN_TOOL, WRAP_UP_TOOL, fromUpdatePlan, finishTaskList } from './tasklist'
+import { heldDetails, recordMessage, recordToolStart, recordList, recordToolEnd, recordSpawn, recordLoop, recordStepUsage, recordTurnEnd, seedDetails, reconcileAgents, nameOf, isTeammate } from './agents'
+import { SESSION_ID, UPDATE_PLAN_TOOL, WRAP_UP_TOOL, fromUpdatePlan, finishTaskList, unpaused } from './tasklist'
 import type { UpdatePlanInput } from './tasklist'
 import { resetFork, handsOver, forkInFlight } from './next-card'
 import { settleSide } from './side-chat'
@@ -12,10 +12,10 @@ import { noteCall, noteBrief, noteWords } from './scout'
 import { tickSudo } from './sudo'
 import { lastSpeed, speedLabel, newMeter, WRITE_EVERY_MS, SHOW_EVERY_MS, isWaiting, endStretch, average, sofar, see, finish } from './speed-meter'
 import { live } from './live'
-import { AGENTS, PLAN_ID, parsePlan, isNextTask, pointAt, carryDone, afresh, resting } from './plan-model'
+import { AGENTS, PLAN_ID, parsePlan, isNextTask, pointAt, carryDone, afresh, resting, hasRunningAgents } from './plan-model'
 import { FOLD_MS } from './agent-view'
 import { play } from './machine'
-import { isOpenPlan, isAllFinished, answered, askedIds, waitingIds, editPlan, mirror, agentHome, flights, foldAt, placeRun, showAgent, knowAgent, editAgent, endAgent, settleAgents, endSettled, syncRuns, forgetGone, syncModel, syncClocks, syncLabels, hasLeft, dropPlan } from './runs'
+import { isOpenPlan, isAllFinished, answered, askedIds, waitingIds, editPlan, mirror, agentHome, flights, otherCalls, forgetOthers, foldAt, placeRun, showAgent, knowAgent, editAgent, endAgent, settleAgents, endSettled, syncRuns, forgetGone, syncModel, syncClocks, syncLabels, hasLeft, dropPlan } from './runs'
 import { restorePlans, saveAtEnd } from './saved'
 import { syncPast, syncScout } from './looks'
 import { resetNext, suggestNext } from './suggest'
@@ -34,6 +34,8 @@ export type Call = { agentId: string; useId: string }
 
 // the person's own messages, wherever they typed them: the prompt, Remote Control, an SDK host, a Slack ping
 const PERSON_ORIGINS = new Set(['composer', 'bridge', 'sdk', 'slack-ping'])
+// a prompt the person sent: from one of those places, or with the mod's own Send button
+export const isPersons = (o: { kind: string; name?: string }) => PERSON_ORIGINS.has(o.kind) || isOwnSend(o)
 // the Send button submits under this plugin's own origin: that is the person too
 const isOwnSend = (o: { kind: string; name?: string }) => o.kind === 'plugin' && o.name === NAME
 // who may have a next-steps card forked for the turn they start: the person at the box, the bridge, a Slack ping or the desktop
@@ -74,6 +76,11 @@ export async function resumeSession($: EngineInterface) {
   const session = await $.session.id()
   if (kept.length === 0) await restorePlans($, session)
   else live.shownSession = session
+  // loaded again in the middle of a turn: the state said meanwhile went by while no hook of this mod listened
+  if (kept.length > 0) {
+    const info = await Promise.resolve().then(() => $.session.info()).catch(() => null)
+    if (info?.state) await sessionState($, info.state)
+  }
 }
 
 // the shared half of the one-second timer. register.tsx then clears its drawing maps by the bars returned, does its own
@@ -99,6 +106,21 @@ export async function everySecond($: EngineInterface, keyOf: (surface: string) =
   return read($, plans)
 }
 
+// /branch goes on in the same process under a new id with a copy of the conversation: its bars and the agents at work go
+// with it (Claude Code keeps those running). A resume and a rewind name a session; a clear, or a
+// fresh start with only new words, keeps none of the rows, which a handle tells
+export async function sessionLoads<R extends { id?: string }>($: EngineInterface, e: Input<'session.load'>, load: () => Promise<R>): Promise<R> {
+  if (e.id !== undefined || !e.messages?.some(m => m.handle !== undefined)) return load()
+  live.carried = { list: await read($, plans), details: await heldDetails($) }
+  try {
+    const r = await load()
+    if (r.id !== undefined && r.id !== live.shownSession) await restorePlans($, r.id)
+    return r
+  } finally {
+    live.carried = null
+  }
+}
+
 // the host wipes $.state right after this: the bars as they are now are the session's last save, and the timer
 // keeps off the wiped state until the next session's id shows
 export async function sessionEnded($: EngineInterface, e: Input<'session.end'>) {
@@ -122,6 +144,7 @@ export async function sessionEnded($: EngineInterface, e: Input<'session.end'>) 
 export async function startTurn($: EngineInterface, e: Input<'turn.start'>) {
   if (e.agentId) return
   live.isTurnLive = true
+  live.hasHeardTurn = true
   live.isHandedOver = false
   live.turnSeq++
   // a fork still out is for the turn before: it must not keep this one from its card
@@ -134,7 +157,12 @@ export async function startTurn($: EngineInterface, e: Input<'turn.start'>) {
 // the turn's end, before the engine's own: the agent's strip ends, and a finished plan closes itself
 export async function endTurn($: EngineInterface, e: Input<'turn.complete'>) {
   const agentId = e.agentId
-  if (!agentId) live.isTurnLive = false
+  const seq = live.turnSeq
+  if (!agentId) {
+    live.isTurnLive = false
+    live.hasHeardTurn = true
+  }
+  forgetOthers(agentId ?? '')
   const isKnown = agentId ? await knowAgent($, agentId) : false
   if (agentId) await recordTurnEnd($, e, isKnown).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
   if (agentId && isKnown) {
@@ -149,8 +177,10 @@ export async function endTurn($: EngineInterface, e: Input<'turn.complete'>) {
   for (const p of await read($, plans)) {
     if (p.id === AGENTS || p.state !== 'running' || !isAllFinished(p)) continue
     const now = await $.clock.now()
-    await editPlan($, p.id, prev => (prev?.state === 'running' && isAllFinished(prev) ? { ...prev, state: 'done', endedAt: now } : 'skip'))
+    await editPlan($, p.id, prev => (prev?.state === 'running' && isAllFinished(prev) ? { ...unpaused(prev, now), state: 'done', endedAt: now } : 'skip'))
   }
+  // not where the next turn has begun meanwhile: its prompt was the answer
+  if (!agentId && e.reason === 'answer' && live.turnSeq === seq) await questionAsked($, e.answer ?? '')
 }
 
 // after the engine's end of the turn: a suggestion only for the main thread's own answer, and never for the turn end of
@@ -183,13 +213,14 @@ export async function received($: EngineInterface, e: Input<'session.receive'>) 
   if (from !== '' && !e.agentId) await recordMessage($, from, e.text, 'agent').catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
 }
 
-// an open bar at the end of a turn: a question to the user marks it waiting on its own; a turn is never sent back
-export async function stopped($: EngineInterface, e: Input<'classic.Stop'>, result: { block?: unknown }) {
-  if (e.stop_hook_active || result.block || !tuned().flags.askAmber) return
+// an open bar at the end of a turn: a question to the user marks it waiting on its own; a turn is never sent back. Read at
+// turn.complete: on a managed computer Claude Code skips an installed mod's classic.Stop
+async function questionAsked($: EngineInterface, answer: string) {
+  if (!tuned().flags.askAmber) return
   const open = (await read($, plans)).filter(p => isOpenPlan(p))
   if (open.length === 0) return
   // ？ and ؟ are the full-width (zh, ja) and Arabic marks; bold, code, a bracket or a quote may close the question
-  const asks = /[?？؟][*_`)\]"'»”’」』）]*\s*$/.test(e.last_assistant_message ?? '')
+  const asks = /[?？؟][*_`)\]"'»”’」』）]*\s*$/.test(answer)
   if (!asks) return
   // a bar Claude already set waiting is the one asked about: no second bar turns amber, no second chime
   if ((await waitingIds($)).length > 0) return
@@ -209,11 +240,15 @@ export async function toolStarted($: EngineInterface, e: Input<'tool.call'>): Pr
     live.isHandedOver = handsOver(e.tool, e as Record<string, unknown>)
     // a reload of the mod in the middle of a turn hears no turn.start
     live.isTurnLive = true
+    if (e.tool_use_id) otherCalls.set(e.tool_use_id, '')
     if (e.tool !== UPDATE_PLAN_TOOL && e.tool !== WRAP_UP_TOOL) noteCall('', e.tool, e as Record<string, unknown>, await $.clock.now())
     return null
   }
   const agentId = e.agentId
-  if (!(await knowAgent($, agentId, true))) return null
+  if (!(await knowAgent($, agentId, true))) {
+    if (e.tool_use_id) otherCalls.set(e.tool_use_id, agentId)
+    return null
+  }
   const useId = e.tool_use_id ?? `${agentId}#${++live.flightCount}`
   flights.set(useId, { agentId, tool: e.tool, isAsked: false })
   noteCall(agentId, e.tool, e as Record<string, unknown>, await $.clock.now())
@@ -230,6 +265,7 @@ export async function toolEnded($: EngineInterface, e: Input<'tool.call'>, call:
   flights.delete(call.useId)
   await recordToolEnd($, call.agentId, call.useId, isError).catch(() => {})
   await showAgent($, call.agentId, e.tool)
+  await showDialog($).catch(() => {})
 }
 
 // the main loop's message to an agent goes on that agent's record; the replies come in at session.receive
@@ -320,7 +356,7 @@ export async function agentSpawned($: EngineInterface, e: Input<'agent.spawn'>, 
 export async function permissionAsked<R extends { decision?: unknown }>($: EngineInterface, e: Input<'classic.PermissionRequest'>, ask: () => Promise<R>): Promise<R> {
   const agentId = e.agent_id
   // the request names no call: take that agent's oldest call of this tool not yet asked, else its oldest not asked
-  const open = [...flights.values()].filter(f => f.agentId === agentId && !f.isAsked)
+  const open = [...flights.values()].filter(f => f.agentId === agentId && !f.isAsked && !f.isRunning)
   const flight = open.find(f => f.tool === e.tool_name) ?? open[0]
   if (agentId && flight) {
     flight.isAsked = true
@@ -337,11 +373,14 @@ export async function permissionAsked<R extends { decision?: unknown }>($: Engin
 
 // allowed and about to run: the dialog is gone, so a long command does not go on saying it needs approval
 export async function toolRunning($: EngineInterface, e: Input<'tool.run'>) {
+  if (e.tool_use_id) otherCalls.delete(e.tool_use_id)
   const flight = e.tool_use_id ? flights.get(e.tool_use_id) : undefined
+  if (flight) flight.isRunning = true
   if (flight?.isAsked) {
     flight.isAsked = false
     await showAgent($, flight.agentId).catch(() => {})
   }
+  await showDialog($).catch(() => {})
 }
 
 export async function permissionDenied($: EngineInterface, e: Input<'classic.PermissionDenied'>) {
@@ -353,12 +392,41 @@ export async function permissionDenied($: EngineInterface, e: Input<'classic.Per
   }
 }
 
+// what the session is doing, as Claude Code says it. On a managed computer it is all that tells of a permission dialog
+// (classic.PermissionRequest is skipped there), and it names no agent: a row turns amber only when every call that has not
+// begun to run is one agent's. After a reload of the mod in the middle of a turn it says that the turn goes on, as no
+// turn.start comes for it
+export async function sessionState($: EngineInterface, e: Input<'session.state'>) {
+  // a busy session may be so for its agents alone, whose rows keep the clock going; one that waits says nothing of a turn
+  if (!live.hasHeardTurn && e.status === 'idle') live.isTurnLive = false
+  if (!live.hasHeardTurn && e.status === 'busy' && !(await read($, plans)).some(hasRunningAgents)) live.isTurnLive = true
+  const wasUp = live.isDialogUp
+  live.isDialogUp = e.status === 'waiting' && e.waitingFor === 'permission prompt'
+  if (live.isDialogUp !== wasUp) await syncClocks($, await $.clock.now())
+  if (live.isDialogUp) return showDialog($)
+  const over = [...flights.values()].filter(f => f.byState && f.isAsked)
+  for (const f of over) f.isAsked = false
+  for (const id of new Set(over.map(f => f.agentId))) await showAgent($, id)
+}
+
+// again as each call begins to run or ends: the one marked may not have been the one that asks
+async function showDialog($: EngineInterface) {
+  if (!live.isDialogUp || otherCalls.size > 0) return
+  const held = [...flights.values()].filter(f => !f.isRunning)
+  const flight = held[0]
+  if (!flight || held.some(f => f.isAsked || f.agentId !== flight.agentId)) return
+  Object.assign(flight, { isAsked: true, byState: true })
+  await showAgent($, flight.agentId)
+}
+
 // ---------- the model's responses ----------
 
 // send makes the request (the hook's next), so what comes before it still does. noted takes the main loop's text by
 // block, with the response
 export async function* watchStep($: EngineInterface, e: Input<'turn.step'>, send: () => any, noted: (texts: ReadonlyMap<number, string>, result: TurnStepResult) => void): any {
   const agentId = e.agentId
+  // a response is asked for once every call of the last one is over
+  forgetOthers(agentId ?? '')
   // the first request of an agent's loop says what it runs on: the resolved model and its effort
   const isKnown = agentId ? await knowAgent($, agentId, true) : false
   if (agentId && isKnown) {
@@ -382,6 +450,7 @@ export async function* watchStep($: EngineInterface, e: Input<'turn.step'>, send
     await recordStepUsage($, agentId, usage, isKnown).catch(() => {})
     return result
   }
+
 
   // the main conversation's response, timed piece by piece for the footer's tokens per second; the footer is written
   // at most once a second, and only when what it reads changes

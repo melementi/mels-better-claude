@@ -1,5 +1,5 @@
 import type { AgentRun, Past, Plan, PlanStep, Scout } from '../../types'
-import { agentUsual, jobPace } from './history'
+import { agentUsual, isSaidBetter, jobPace, saidFactor } from './history'
 import { familyOf } from './models'
 import { AGENTS_ID, SESSION_ID, TASKS_ID } from './tasklist'
 
@@ -119,7 +119,8 @@ function batchProgress(p: Plan, now: number): Progress {
   return { frac: Math.min(0.99, ran / total), marks, left: left > 0 ? left : null, step: null }
 }
 
-export function progressOf(p: Plan, now: number): Progress {
+// hasSaid: the usual time of a step is what Claude said of it, corrected (history.ts), where it said one
+export function progressOf(p: Plan, now: number, hasSaid = isSaidBetter()): Progress {
   const steps = stepsOf(p)
   const n = Math.max(1, steps.length)
   const evenly = steps.map((_, i) => (i + 1) / n)
@@ -132,16 +133,19 @@ export function progressOf(p: Plan, now: number): Progress {
   const rest = open.filter(st => st !== current)
   const worked = workedMs(p, now) / 1000
   const ends = done.map(st => Math.min(worked, (st.workedAt ?? 0) / 1000)).sort((a, b) => a - b)
-  const spent = ends.at(-1) ?? 0
+  // the work before the list was made is no step's
+  const lead = (p.lead ?? 0) / 1000
+  const spent = Math.max(ends.at(-1) ?? 0, Math.min(worked, lead))
   const t = current ? worked - spent : 0
   // the usual time of such a step, at the pace of jobs like this one on this computer
   const pace0 = jobPace(jobText(p))
-  const est = (st: PlanStep) => stepSeconds(st.title) * pace0
+  const factor = hasSaid ? saidFactor(familyOf(p.model) ?? '') : 1
+  const est = (st: PlanStep) => (hasSaid && st.said ? st.said * factor : stepSeconds(st.title) * pace0)
   const sum = (list: PlanStep[]) => list.reduce((s, st) => s + est(st), 0)
   // this list's own pace against the estimates; a step that runs over counts at once
   const paceOf = (took: number, meant: number) => Math.max(PACE[0], Math.min(PACE[1], (took + TRUST_S) / (meant + TRUST_S)))
-  let pace = paceOf(spent, sum(done))
-  if (current && t > est(current) * pace) pace = paceOf(spent + t, sum(done) + est(current))
+  let pace = paceOf(Math.max(0, spent - lead), sum(done))
+  if (current && t > est(current) * pace) pace = paceOf(Math.max(0, spent - lead) + t, sum(done) + est(current))
   // what each open step still needs by its words and that pace, and by Haiku's last look; a step over its time goes on
   // for about half as long again: long ones run longer
   const usual = open.map(st => (st === current ? Math.max(est(st) * pace - t, t / 2) : est(st) * pace))
@@ -163,7 +167,9 @@ export function progressOf(p: Plan, now: number): Progress {
   const byOwn = open.map((_, i) => own[i] ?? byJob[i] ?? 0)
   const toldAll = Math.max(0.001, total(byJob))
   const ownAll = Math.max(0.001, total(byOwn))
-  const all = open.length === 0 ? 0 : blend(LIST, usualAll, isTold ? toldAll : null, worked)
+  // Haiku was told what Claude said, so the two are one guide and not two: its answer takes the place of the other
+  const isOneGuide = hasSaid && isTold && open.some(st => st.said)
+  const all = open.length === 0 ? 0 : blend(LIST, isOneGuide ? toldAll : usualAll, isTold ? toldAll : null, worked)
   // each step's part of it: halfway between the two views of how the steps compare
   const lefts = usual.map((s, i) => all * (isTold ? (s / usualAll + (byOwn[i] ?? 0) / ownAll) / 2 : s / usualAll))
   // a step whose agents are still at work ends no sooner than the last of them
@@ -222,13 +228,34 @@ export const jobText = (p: Plan) => [p.title, ...titlesOf(p)].join(' ')
 // by themselves. A list checked off at once and an agent that failed or rests between its turns say nothing of time,
 // nor does a remote one, whose end is a guess
 const LEAST_S = 10
-export function learnt(p: Plan): { jobs: Past[]; agents: Past[] } {
+// steps checked off together say nothing of each one's time
+const TOGETHER_MS = 1500
+function learntSteps(p: Plan): Past[] {
+  const done = stepsOf(p).filter(st => st.status === 'done' && st.workedAt !== undefined).sort((a, b) => (a.workedAt ?? 0) - (b.workedAt ?? 0))
+  const k = familyOf(p.model) ?? ''
+  return done.flatMap((st, i) => {
+    const at = st.workedAt ?? 0
+    const took = at - (done[i - 1]?.workedAt ?? p.lead ?? 0)
+    if (took < TOGETHER_MS || (done[i + 1]?.workedAt ?? Infinity) - at < TOGETHER_MS) return []
+    return [{ t: st.title, s: Math.max(1, Math.round(took / 1000)), k, i: p.startedAt + Math.round(at), ...(st.said ? { c: st.said } : {}) }]
+  })
+}
+// what the bar would have said of the whole job at its start, by the words of its steps or by what Claude said of them
+function guessAtStart(p: Plan, hasSaid: boolean): number {
+  const steps = stepsOf(p).map((st): PlanStep => ({ title: st.title, status: 'pending', substeps: [], ...(st.said ? { said: st.said } : {}) }))
+  const at = progressOf({ id: p.id, title: p.title, kind: p.kind, stages: [{ name: '', steps }], state: 'running', note: null, startedAt: 0, ...(p.model ? { model: p.model } : {}) }, 0, hasSaid)
+  return Math.max(1, Math.round((at.left ?? 0) / 1000))
+}
+export function learnt(p: Plan): { jobs: Past[]; agents: Past[]; steps: Past[] } {
   const steps = stepsOf(p)
-  const s = Math.round(workedMs(p, p.endedAt ?? 0) / 1000)
+  // the work before the list was made is in no step, so what the steps said is not held against it
+  const s = Math.round((workedMs(p, p.endedAt ?? 0) - (p.lead ?? 0)) / 1000)
   const isJob = isTimed(p) && p.state === 'done' && p.endedAt !== null && steps.length > 1 && s >= LEAST_S
+  const isTrial = isJob && 2 * steps.filter(st => st.said).length >= steps.length
   const agents = (p.agents ?? []).filter(a => a.state === 'done' && a.endedAt !== null && a.kind !== 'teammate' && a.kind !== 'remote' && a.endedAt - a.startedAt >= LEAST_S * 1000)
   return {
-    jobs: isJob ? [{ t: jobText(p), s, u: steps.reduce((n, st) => n + stepSeconds(st.title), 0), i: p.startedAt }] : [],
+    jobs: isJob ? [{ t: jobText(p), s, u: steps.reduce((n, st) => n + stepSeconds(st.title), 0), i: p.startedAt, ...(isTrial ? { o: guessAtStart(p, false), n: guessAtStart(p, true) } : {}) }] : [],
+    steps: isJob ? learntSteps(p) : [],
     agents: agents.map(a => ({ t: a.title, s: Math.round(((a.endedAt ?? 0) - a.startedAt) / 1000), k: familyOf(a.model) ?? '', i: a.startedAt })),
   }
 }

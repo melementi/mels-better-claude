@@ -9,7 +9,8 @@ export type PlanSubstep = { title: string; status: StepStatus }
 // doneAt: when the step was finished, so a checkpoint can tell how long it took
 // workedAt: the same moment on the bar's own clock, in ms of work since its start (hooks/shared/progress.ts)
 // taskId: the terminal's task this step mirrors (TaskCreate/TaskUpdate name it)
-export type PlanStep = { title: string; status: StepStatus; substeps: PlanSubstep[]; doneAt?: number; taskId?: string; workedAt?: number }
+// said: the seconds Claude said it would take, as it said them; about: its description, cut, secrets taken out
+export type PlanStep = { title: string; status: StepStatus; substeps: PlanSubstep[]; doneAt?: number; taskId?: string; workedAt?: number; said?: number; about?: string }
 export type PlanStage = { name: string; steps: PlanStep[] }
 export type PlanState = 'running' | 'needs_input' | 'error' | 'done'
 // one subagent shown as a state strip under a bar; depth 1 sits under its parent agent
@@ -90,6 +91,8 @@ export type Plan = {
   // the bar's clock: ms it stood still so far, and since when it does now (waiting on the person, between turns)
   pausedMs?: number
   pausedAt?: number | null
+  // ms of the turn's work before its list was made: the bar's time counts it, no step's does
+  lead?: number
   scout?: Scout
   // the main loop's model while the bar was last at work: its colour (hooks/shared/models.ts)
   model?: string
@@ -112,7 +115,7 @@ export type Tuning = {
   // the most suggestions on the card, and the most agent rows under one bar
   nextCount: number
   rowCount: number
-  flags: Record<'stepLooks' | 'agentLooks' | 'learn' | 'askAmber' | 'chimeAsk' | 'chimeDone' | 'modelColors' | 'stepLine' | 'agentsBar' | 'sideChat' | 'nextGhost' | 'nextActions' | 'voice' | 'motion' | 'cache' | 'plain', boolean>
+  flags: Record<'stepLooks' | 'agentLooks' | 'learn' | 'askAmber' | 'chimeAsk' | 'chimeDone' | 'modelColors' | 'stepLine' | 'agentsBar' | 'sideChat' | 'nextGhost' | 'nextActions' | 'voice' | 'motion' | 'cache' | 'plain' | 'listSteps' | 'shortLine', boolean>
 }
 // the side chat (hooks/shared/side-chat.tsx): its questions and answers, never part of the conversation
 export type SideTurn = { q: string; a: string; state: 'writing' | 'done' | 'failed' }
@@ -145,8 +148,9 @@ export type BackdropName = string
 export type ViewPrefs = { terminal: ViewProfile; app: ViewProfile; backdrop: BackdropName }
 
 // a job or an agent that finished on this computer (hooks/shared/history.ts): its words, the seconds it took, an agent's model
-// family (k), the seconds the words of a job's steps said (u), when it began (i)
-export type Past = { t: string; s: number; k?: string; u?: number; i?: number }
+// family (k), the seconds the words of a job's steps said (u), when it began (i). Of a step, the seconds Claude said (c). Of a
+// job with such steps, what the bar would have said at its start without them (o) and with them (n)
+export type Past = { t: string; s: number; k?: string; u?: number; i?: number; c?: number; o?: number; n?: number }
 // passwordless sudo as last looked at (hooks/shared/sudo.ts); `left` is the time to its end as the footer words it
 export type CacheFigure = { text: string; color?: 'success' | 'warning' | 'error' }
 export type SudoState = { kind: 'off' } | { kind: 'standing' } | { kind: 'on'; left: string }

@@ -379,6 +379,15 @@ export function takeSettled(): string[] {
   return ids
 }
 
+// the records as they are, and put back under a session that goes on with them (/branch), where $.state was wiped
+export async function heldDetails($: EngineInterface): Promise<Record<string, AgentDetail>> {
+  return read($, details)
+}
+export async function bringDetails($: EngineInterface, records: Record<string, AgentDetail>) {
+  await update($, details, own => ({ ...records, ...own }))
+  await seedDetails($)
+}
+
 // after a reload the module maps are empty: the stored records seed them, so a record whose agent is no longer listed
 // ends on the first look instead of staying running. A remote agent was never listed, so it keeps to its stale cap
 export async function seedDetails($: EngineInterface): Promise<void> {

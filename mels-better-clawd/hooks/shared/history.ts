@@ -33,20 +33,48 @@ export function withPast(list: readonly Past[], more: readonly Past[], isJob = f
 }
 const isPast = (p: unknown): p is Past => {
   const v = p as Past | null
-  return v !== null && typeof v === 'object' && typeof v.t === 'string' && Number.isFinite(v.s) && v.s > 0 && (v.k === undefined || typeof v.k === 'string') && (v.u === undefined || (Number.isFinite(v.u) && v.u > 0))
+  return v !== null && typeof v === 'object' && typeof v.t === 'string' && Number.isFinite(v.s) && v.s > 0 && (v.k === undefined || typeof v.k === 'string') && [v.u, v.c, v.o, v.n].every(x => x === undefined || (Number.isFinite(x) && x > 0))
 }
 // a stored value of any shape
 export function asKnown(v: unknown): Known {
   const held = (v !== null && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const list = (x: unknown) => (Array.isArray(x) ? x.filter(isPast).slice(-PAST_MAX) : [])
-  return { jobs: list(held.jobs), agents: list(held.agents) }
+  const [steps, turns] = [list(held.steps), list(held.turns)]
+  return { jobs: list(held.jobs), agents: list(held.agents), ...(steps.length > 0 ? { steps } : {}), ...(turns.length > 0 ? { turns } : {}) }
 }
 
 // what is known, set by register.tsx when the store was read and as things finish
-export type Known = { jobs: readonly Past[]; agents: readonly Past[] }
+// steps: single steps of finished lists; turns: jobs done without a list (the terminal's short line)
+export type Known = { jobs: readonly Past[]; agents: readonly Past[]; steps?: readonly Past[]; turns?: readonly Past[] }
 let known: Known = { jobs: [], agents: [] }
-export const setKnown = (k: Known) => void (known = k)
+export const setKnown = (k: Known) => {
+  known = k
+  isBetter = null
+}
 export const getKnown = (): Known => known
+
+// ---------- what Claude says of its own steps ----------
+// Claude says minutes, and says too much, each model by a factor of its own. What a step took over what was said of it, as a
+// mean of logs that starts from a few steps at SAID_PRIOR (one small job on each of three models, 2026-12)
+const SAID_PRIOR = 0.4
+const SAID_WEIGHT = 3
+const SAID_KEPT = 80
+const SAID: [number, number] = [0.03, 5]
+export function saidFactor(family: string): number {
+  const own = (known.steps ?? []).filter(p => p.c && (p.k ?? '') === family).slice(-SAID_KEPT)
+  const sum = own.reduce((n, p) => n + Math.max(-4, Math.min(4, Math.log(p.s / (p.c ?? p.s)))), SAID_WEIGHT * Math.log(SAID_PRIOR))
+  return Math.max(SAID[0], Math.min(SAID[1], Math.exp(sum / (SAID_WEIGHT + own.length))))
+}
+// the estimates go by it only once it has done better: both guesses are kept with each finished job, and the one that was
+// nearer on average over the latest of them, TRIAL_JOBS at least, is used
+export const TRIAL_JOBS = 30
+let isBetter: boolean | null = null
+export function isSaidBetter(): boolean {
+  if (isBetter !== null) return isBetter
+  const both = known.jobs.filter(p => p.o && p.n).slice(-2 * TRIAL_JOBS)
+  const off = (f: (p: Past) => number) => both.reduce((n, p) => n + Math.abs(Math.log(f(p) / p.s)), 0)
+  return (isBetter = both.length >= TRIAL_JOBS && off(p => p.n ?? p.s) < off(p => p.o ?? p.s))
+}
 
 // how long jobs like this one took against what the words of their steps said, 1 while nothing alike is known
 const JOB_PRIOR = 0.3

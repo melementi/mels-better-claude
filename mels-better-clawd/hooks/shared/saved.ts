@@ -2,9 +2,11 @@
 import { atom, update, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 import { NAME, OLD_NAME } from '../name'
+import { bringDetails } from './agents'
 import { live } from './live'
 import { heldIn, storePaths } from './move-in'
 import { AGENTS } from './plan-model'
+import { agentHome } from './runs'
 import type { Plan } from '../../types'
 
 const plans = atom({ plugin: 'mels-better-clawd', key: 'plans' } as const, [])
@@ -170,6 +172,9 @@ function latestSide(sides: readonly Side[]): Side | undefined {
 // own Agents bar, which only ever showed them, does not come back at all
 export async function restorePlans($: EngineInterface, id: string) {
   live.shownSession = id
+  // taken before the first wait: the swap that brought it may be over by then
+  const { carried } = live
+  live.carried = null
   // nothing saved is nothing to delete
   lastSaved = '[]'
   hadBars = false
@@ -188,6 +193,16 @@ export async function restorePlans($: EngineInterface, id: string) {
       written = bars.length > 0 ? JSON.stringify(savedForm(bars)) : ''
       await noteClosed($, id, closedAt)
     }).catch(() => {})
+  }
+  // a branch of the session just left: nothing is saved under its id, and its bars and running agents go on
+  if (!side && carried && carried.list.length > 0) {
+    const { list: brought, details: records } = carried
+    hadBars = true
+    await bringDetails($, records)
+    for (const p of brought) for (const a of p.agents ?? []) if (a.state === 'running' || a.state === 'waiting') agentHome.set(a.id, p.id)
+    await update($, plans, shown => [...brought.filter(p => !shown.some(s => s.id === p.id)), ...shown])
+    lastSaved = ''
+    return
   }
   const list = bars.filter(p => p.id !== AGENTS).map(p => ({ ...p, agents: [], agentsDoneAt: null }))
     // closed in the middle of its work, a bar's clock stopped at the last step it finished, not now

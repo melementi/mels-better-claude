@@ -96,11 +96,12 @@ export async function loadChoices($: EngineInterface) {
   await holdChoices($)
 }
 
-// the settings window's Forget: what was learnt of past jobs and agents goes, here and in the store
+// the settings window's Forget: what was learnt of past jobs and agents goes, here and in the store. An empty record and
+// not a missing one: another open session that finds none writes back what it still holds (syncPast)
 export async function forgetPast($: EngineInterface) {
   setKnown(asKnown(null))
   await Promise.resolve()
-    .then(() => $.store.delete(PAST))
+    .then(() => $.store.set(PAST, { jobs: [], agents: [] }))
     .catch(() => {})
   await holdChoices($)
   $.ui.toast('The times of past jobs and agents are forgotten')
