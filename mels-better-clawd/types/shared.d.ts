@@ -37,6 +37,8 @@ export type AgentRun = {
   // from Haiku's looks (hooks/shared/scout.ts): a short title of its own, and the seconds it still needed as judged at that time
   short?: string
   told?: { s: number; at: number }
+  // it stood waiting for the person at some time, so how long it ran says nothing of its work
+  hasWaited?: boolean
 }
 // what Haiku last said of a bar (hooks/shared/scout.ts): a title for the job, what is being worked on and at which step (its key),
 // and, by step key, the seconds each open one still needed and when that was said, on the bar's own clock (ms of work).

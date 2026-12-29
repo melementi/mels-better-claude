@@ -23,6 +23,14 @@ export const live = {
   hasHeardTurn: false,
   // a permission dialog is up, whoever asks (session.state)
   isDialogUp: false,
+  // whose calls were held as that dialog came up ('' the main loop's), and whether Claude Code says itself whom a dialog is for
+  dialogOwners: new Set<string>(),
+  hasClassicAsk: false,
+  // the main loop waits on the person for something other than a permission dialog
+  isAskingPerson: false,
+  isSessionBusy: false,
+  // when the wait now going on began; null while there is none (terminal/short-line.tsx sets it)
+  waitFrom: null as number | null,
   // Claude Code's own Reduce motion: no twinkle and no glide, the rest as it is
   isMotionReduced: false,
   // the bars and agent records a /branch takes along, while the conversation is being swapped

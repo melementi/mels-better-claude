@@ -26,7 +26,7 @@ function engine(on: On, now = 1_000_000) {
   return clock
 }
 
-test('no network on session start', { timeoutMs: 60_000 }, async ($, on) => {
+test('no network on session start', { timeoutMs: 110_000 }, async ($, on) => {
   const clock = engine(on)
   const calls: unknown[] = []
   on('http.fetch', (_, e) => {

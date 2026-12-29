@@ -15,7 +15,7 @@ import { live } from './live'
 import { AGENTS, PLAN_ID, parsePlan, isNextTask, pointAt, carryDone, afresh, resting, hasRunningAgents } from './plan-model'
 import { FOLD_MS } from './agent-view'
 import { play } from './machine'
-import { isOpenPlan, isAllFinished, answered, askedIds, waitingIds, editPlan, mirror, agentHome, flights, otherCalls, forgetOthers, foldAt, placeRun, showAgent, knowAgent, editAgent, endAgent, settleAgents, endSettled, syncRuns, forgetGone, syncModel, syncClocks, syncLabels, hasLeft, dropPlan } from './runs'
+import { isOpenPlan, isAllFinished, answered, askedIds, waitingIds, editPlan, mirror, agentHome, flights, otherCalls, mainOpen, forgetOthers, foldAt, placeRun, showAgent, knowAgent, editAgent, endAgent, settleAgents, endSettled, syncRuns, forgetGone, syncModel, syncClocks, syncLabels, hasLeft, dropPlan } from './runs'
 import { restorePlans, saveAtEnd } from './saved'
 import { syncPast, syncScout } from './looks'
 import { resetNext, suggestNext } from './suggest'
@@ -240,7 +240,10 @@ export async function toolStarted($: EngineInterface, e: Input<'tool.call'>): Pr
     live.isHandedOver = handsOver(e.tool, e as Record<string, unknown>)
     // a reload of the mod in the middle of a turn hears no turn.start
     live.isTurnLive = true
-    if (e.tool_use_id) otherCalls.set(e.tool_use_id, '')
+    if (e.tool_use_id) {
+      otherCalls.set(e.tool_use_id, '')
+      mainOpen.set(e.tool_use_id, e.tool)
+    }
     if (e.tool !== UPDATE_PLAN_TOOL && e.tool !== WRAP_UP_TOOL) noteCall('', e.tool, e as Record<string, unknown>, await $.clock.now())
     return null
   }
@@ -255,6 +258,13 @@ export async function toolStarted($: EngineInterface, e: Input<'tool.call'>): Pr
   await recordToolStart($, agentId, useId, e.tool).catch(() => {})
   await showAgent($, agentId)
   return { agentId, useId }
+}
+
+// a call no row stands for is over, refused ones too
+export function callOver(e: Input<'tool.call'>) {
+  if (!e.tool_use_id) return
+  otherCalls.delete(e.tool_use_id)
+  mainOpen.delete(e.tool_use_id)
 }
 
 // ran is undefined when the call threw
@@ -354,6 +364,7 @@ export async function agentSpawned($: EngineInterface, e: Input<'agent.spawn'>, 
 // an agent's strip turns amber only while a permission dialog for its call is really shown:
 // an ask the auto-mode classifier settles by itself raises no dialog and asks nobody
 export async function permissionAsked<R extends { decision?: unknown }>($: EngineInterface, e: Input<'classic.PermissionRequest'>, ask: () => Promise<R>): Promise<R> {
+  live.hasClassicAsk = true
   const agentId = e.agent_id
   // the request names no call: take that agent's oldest call of this tool not yet asked, else its oldest not asked
   const open = [...flights.values()].filter(f => f.agentId === agentId && !f.isAsked && !f.isRunning)
@@ -400,9 +411,13 @@ export async function sessionState($: EngineInterface, e: Input<'session.state'>
   // a busy session may be so for its agents alone, whose rows keep the clock going; one that waits says nothing of a turn
   if (!live.hasHeardTurn && e.status === 'idle') live.isTurnLive = false
   if (!live.hasHeardTurn && e.status === 'busy' && !(await read($, plans)).some(hasRunningAgents)) live.isTurnLive = true
-  const wasUp = live.isDialogUp
+  live.isSessionBusy = e.status === 'busy'
+  const [wasUp, wasAsking] = [live.isDialogUp, live.isAskingPerson]
+  // a panel the person opened (dialog open) and a teammate's request hold nothing up here
+  live.isAskingPerson = e.status === 'waiting' && ['input needed', 'sandbox request', 'goal proposal'].includes(e.waitingFor ?? '')
   live.isDialogUp = e.status === 'waiting' && e.waitingFor === 'permission prompt'
-  if (live.isDialogUp !== wasUp) await syncClocks($, await $.clock.now())
+  live.dialogOwners = new Set(live.isDialogUp ? [...otherCalls.values(), ...[...flights.values()].filter(f => !f.isRunning).map(f => f.agentId)] : [])
+  if (live.isDialogUp !== wasUp || live.isAskingPerson !== wasAsking) await syncClocks($, await $.clock.now())
   if (live.isDialogUp) return showDialog($)
   const over = [...flights.values()].filter(f => f.byState && f.isAsked)
   for (const f of over) f.isAsked = false
@@ -411,10 +426,11 @@ export async function sessionState($: EngineInterface, e: Input<'session.state'>
 
 // again as each call begins to run or ends: the one marked may not have been the one that asks
 async function showDialog($: EngineInterface) {
-  if (!live.isDialogUp || otherCalls.size > 0) return
+  // more than one had a call held as it came up: it stays unknown whose it was, also once the others run
+  if (!live.isDialogUp || live.hasClassicAsk || live.dialogOwners.size !== 1 || otherCalls.size > 0) return
   const held = [...flights.values()].filter(f => !f.isRunning)
   const flight = held[0]
-  if (!flight || held.some(f => f.isAsked || f.agentId !== flight.agentId)) return
+  if (!flight || !live.dialogOwners.has(flight.agentId) || held.some(f => f.isAsked || f.agentId !== flight.agentId)) return
   Object.assign(flight, { isAsked: true, byState: true })
   await showAgent($, flight.agentId)
 }
