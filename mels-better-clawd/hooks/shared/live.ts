@@ -41,6 +41,8 @@ export const live = {
   isTwinkling: true,
   // whether the main thread's last tool call this turn left the floor to the person, and a count of turn starts (a fork that outlives its turn is dropped)
   isHandedOver: false,
+  // the app shows a next-step box of its own for this turn: the card stands aside. Only an app's mod sets it
+  isBoxUp: false,
   turnSeq: 0,
   // whether the main turn now running (or the next one) was started by the person; true until a submit says otherwise
   submitByPerson: true,
@@ -54,6 +56,8 @@ export const live = {
   isAutoClose: true,
   isSoundOn: true,
   isSpeedShown: true,
+  // the mod has the tokens-per-second figure: the terminal mod has it, this one does not
+  hasSpeed: true,
   isContextShown: true,
   // the settings window's tabs, which differ between the two mods: register.tsx says them
   tabs: [] as [SettingsTab, string][],
@@ -65,6 +69,10 @@ export const live = {
   // the choices this mod offers of it: a mod that draws nothing in a terminal has only off and on
   nextModes: ['off', 'terminal', 'everywhere'] as readonly NextMode[],
   isPromptButtonsOn: true,
+  // whether this mod has buttons beside the prompt at all: an app with a send button of its own needs none
+  hasPromptButtons: true,
+  // the side chat is drawn anew this often at most while an answer is written
+  sideDrawMs: 250,
   isGuessing: true,
   isKnowOn: true,
   // the session has the `voice` command (checked at session start)

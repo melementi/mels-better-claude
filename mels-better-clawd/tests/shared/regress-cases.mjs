@@ -1,7 +1,11 @@
 // the harness cases that use only shared code, run by the regress.mjs of both mods
+import { readFileSync } from 'node:fs'
 import { boot, S, st } from '../engine.mjs'
 import { bare, modFiles, onDeclarations } from '../source.mjs'
 import { file, ENTRY, three, create, over } from './harness.mjs'
+
+// a mod that sets live.hasSpeed false has no tokens-per-second figure: its main loop's stream writes none
+const HAS_SPEED = !readFileSync(ENTRY, 'utf8').includes('live.hasSpeed = false')
 
 export default {
   async T09_new_title_same_bar(E) {
@@ -485,7 +489,7 @@ export default {
     const same = writes.filter((w, i) => i > 0 && w.v === writes[i - 1].v).length
     const live = writes.filter(w => JSON.parse(w.v).isLive)
     const quick = live.filter((w, i) => i > 0 && w.at - live[i - 1].at < 1000).length
-    return [`${writes.length} writes, ${same} the same as the one before, ${quick} live ones under a second apart`, writes.length > 0 && same === 0 && quick === 0]
+    return [`${writes.length} writes, ${same} the same as the one before, ${quick} live ones under a second apart`, HAS_SPEED ? writes.length > 0 && same === 0 && quick === 0 : writes.length === 0]
   },
   async resting_teammate_survives_a_new_helper(E) {
     // a pane teammate resting between turns keeps its strip when the main loop starts another agent on that bar, so
@@ -529,7 +533,7 @@ export default {
     await E.everyTick()
     const waiting = speed()?.isLive
     await run
-    return [`after the chunk live ${written}; on the wait clock's tick live ${waiting}`, written === true && waiting === false]
+    return [`after the chunk live ${written}; on the wait clock's tick live ${waiting}`, HAS_SPEED ? written === true && waiting === false : written === undefined && waiting === undefined]
   },
   async workflow_agent_loop_is_not_remote_and_counts_its_tokens(E) {
     // a workflow agent the list never shows: no loop heard of it in 6 s makes it remote; a response of its own loop

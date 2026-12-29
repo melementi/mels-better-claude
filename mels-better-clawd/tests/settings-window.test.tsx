@@ -3,6 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { deal } from '../hooks/desktop/settings-cards'
+import { DESKTOP_TUNING } from '../hooks/desktop/defaults'
 import { DEFAULT_TUNING, asTuning, roomFor, timeFor } from '../hooks/shared/tuning'
 
 // The settings window: cards on every tab, lists on the tabs that nothing redraws while one is open
@@ -58,6 +59,8 @@ test('the Models tab: a card and two lists for each feature, the recommended cho
   expect(model?.props.value).toBe('model-looks-haiku')
   expect((model?.props.options as { label: string }[]).map(o => o.label)).toEqual(['Same as this chat', 'Haiku (recommended)', 'Sonnet', 'Opus', 'Fable'])
   expect(await words(ui)).toContain('Every feature uses the recommended model and effort')
+  // what is recommended carries no warning
+  expect((await words(ui)).filter(x => x.startsWith('On some models, another effort'))).toEqual([])
   expect((await buttons(ui)).filter(k => k.startsWith('use-'))).toEqual([])
   await ui.unmount()
 })
@@ -72,10 +75,10 @@ test('a pick is kept, says what it costs, and Use it takes it back', async ($, o
   expect(tuning().duties.chat).toEqual({ model: 'sonnet', effort: 'high' })
   const said = await words(ui)
   expect(said).toContain('1 of 5 features differs from what is recommended')
-  expect(said).toContain('Recommended: Same as this chat · Auto')
+  expect(said).toContain('Recommended: Same as this chat · Low')
   expect(said).toContain('Sonnet gets only the latest part of the conversation')
   await ui.press({ key: 'use-chat' })
-  expect(tuning().duties.chat).toEqual({ model: 'session', effort: 'auto' })
+  expect(tuning().duties.chat).toEqual({ model: 'session', effort: 'low' })
   expect(await buttons(ui)).not.toContain('use-chat')
   await ui.unmount()
 })
@@ -89,7 +92,7 @@ test('Use recommended for all sets every model, effort and the pace, and no othe
   expect(await words(ui)).toContain('2 of 5 features differ from what is recommended')
   expect(await words(ui)).toContain('Recommended: Haiku · Low · Normal')
   await ui.press({ key: 'use-all' })
-  expect(tuning()).toEqual({ ...DEFAULT_TUNING, flags, nextCount: 5 })
+  expect(tuning()).toEqual({ ...DESKTOP_TUNING, flags, nextCount: 5 })
   await ui.unmount()
 })
 
@@ -167,12 +170,12 @@ test('the Claude Code tab: every value in a list, in cards, and a word where not
   await empty.unmount()
 })
 
-test('no list on the tabs drawn again while an answer streams, and no row outside a named card', async ($, on) => {
+test('no list on the tabs of switches, and no row outside a named card', async ($, on) => {
   engine(on)
   await start($)
   const ui = await pane($)
   for (const [tab, titles] of [
-    ['progress', ['Appearance', 'Footer and message box', 'Agents', 'Finished bars', 'Chimes', 'Time estimates', 'Suggestions after an answer', 'Side chat and notes']],
+    ['progress', ['Appearance', 'Footer', 'Agents', 'Finished bars', 'Chimes', 'Time estimates', 'Suggestions after an answer', 'Side chat and notes']],
     ['app', ['Preset', 'Conversation', 'Bars and footer', 'Backdrop']],
   ] as const) {
     await ui.press({ key: `tab-${tab}` })

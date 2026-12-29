@@ -2,6 +2,7 @@
 // voice-client.tsx) that post a press to ui.message, on the terminal and the desktop.
 import type { EngineInterface } from 'claude-code'
 import { live } from './live'
+import { sendText } from './send'
 
 type Resolve = Parameters<EngineInterface['ui']['resolve']>[0]
 
@@ -67,22 +68,6 @@ async function takeDraft($: EngineInterface): Promise<Draft | null> {
   // a box that could not be emptied (a dialog is up) keeps its draft, and sending it too would send it twice
   if ((await $.prompt.fill({ text: '', mode: 'replace' }))?.isFilled === false) return null
   return { text, command: isCommand ? name : null, args: (slash?.[2] ?? '').trim() }
-}
-
-// one text as the person's own message, or as the command it names; why it was not sent, '' once it was
-export async function sendText($: EngineInterface, text: string, command: string | null, args: string): Promise<string> {
-  let why = ''
-  try {
-    if (command !== null) await $.command.run({ command, args })
-    else {
-      const r = await $.prompt.submit({ text, asUser: true })
-      if (r && 'drop' in r && r.drop !== undefined) why = String(r.drop) || 'dropped'
-    }
-  } catch (err) {
-    why = err instanceof Error ? err.message : String(err)
-    $.ui.log(`prompt button: ${why}`)
-  }
-  return why
 }
 
 async function sendDraft($: EngineInterface, { text, command, args }: Draft) {

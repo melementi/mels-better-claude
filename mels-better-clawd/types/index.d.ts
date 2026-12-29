@@ -120,7 +120,8 @@ export type Tuning = {
   flags: Record<'stepLooks' | 'agentLooks' | 'learn' | 'askAmber' | 'chimeAsk' | 'chimeDone' | 'modelColors' | 'stepLine' | 'agentsBar' | 'sideChat' | 'nextGhost' | 'nextActions' | 'voice' | 'motion' | 'cache' | 'plain' | 'listSteps' | 'shortLine', boolean>
 }
 // the side chat (hooks/shared/side-chat.tsx): its questions and answers, never part of the conversation
-export type SideTurn = { q: string; a: string; state: 'writing' | 'done' | 'failed' }
+// `about` is the note a question was asked about
+export type SideTurn = { q: string; a: string; state: 'writing' | 'done' | 'failed'; about?: { tag: string; text: string } }
 
 // what one kind of screen shows (hooks/shared/view.ts)
 export type ViewProfile = {
@@ -160,9 +161,21 @@ export type SudoState = { kind: 'off' } | { kind: 'standing' } | { kind: 'on'; l
 // `backdrop` is the picture list, opened from the Desktop tab
 export type SettingsTab = 'progress' | 'models' | 'terminal' | 'app' | 'claude' | 'backdrop'
 
-// a "You should know" note of the desktop (hooks/desktop/should-know.ts), and the explanation its pane shows
+// a "You should know" note of the desktop (hooks/desktop/should-know.ts), and the explanation that opens under it
 export type KnowNote = { tag: 'Heads up' | 'You should know'; text: string }
-export type KnowPage = { note: string; body: string; state: 'loading' | 'ready' | 'failed' }
+export type KnowPage = { note: string; body: string; state: 'loading' | 'ready' | 'failed'; isFolded?: boolean }
+
+// the context window by category (hooks/desktop/context.ts): `isExact` once the token counts are in, estimates before
+export type CtxItem = { name: string; tokens: number; note?: string }
+export type CtxGroup = { key: string; title: string; tokens: number; count: number; items: CtxItem[] }
+export type CtxBreakdown = {
+  state: 'counting' | 'exact' | 'failed'
+  model: string
+  max: number
+  compact: string
+  rows: { name: string; tokens: number; color: string; kind: string }[]
+  groups: CtxGroup[]
+}
 
 declare module 'claude-code' {
   interface PluginState {
@@ -178,6 +191,12 @@ declare module 'claude-code' {
       context: { tokens?: number; window?: number; percent?: number; limit?: number } | null
       // the live agents' context rows as last read (hooks/desktop/context.ts CtxAgentRow); the Context pane draws them
       ctxAgents: { id: string; name: string; tokens: string; share: string; level: 'normal' | 'amber' | 'red'; model?: string }[]
+      // the context by category, as /context counts it, for the Context pane; null while the pane is closed
+      ctxBreakdown: CtxBreakdown | null
+      // the lists of the Context pane that are open, by key
+      ctxOpen: string[]
+      // the app shows its own next-step box for the turn: kept here for a reload of the mod in the middle of it
+      nativeBox: boolean
       // the settings window's choices as this session holds them, counted so each change redraws the footer and the window
       prefs: Prefs | null
       // the finer choices as this session holds them; null before session start
@@ -187,7 +206,7 @@ declare module 'claude-code' {
       // the next-steps card on show: the suggestions of the turn that just ended (first is Recommended); null when none is up
       // `open` is the text of the row whose actions show, `isBusy` while other ideas are asked for
       nextSteps: { items: { text: string; isRecommended: boolean }[]; turnId?: string; open?: string; isBusy?: boolean } | null
-      // the "You should know" note on show, and the one its side pane explains
+      // the "You should know" note on show, and its explanation once Learn more asked for it
       knowNote: KnowNote | null
       knowPage: KnowPage | null
       // per-agent detail records by agent id (hooks/shared/agents.ts); a value under another shape tag is declined on reload

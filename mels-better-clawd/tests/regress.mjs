@@ -377,7 +377,7 @@ const C = {
     ]
   },
   async settings_gear_opens_the_window(E) {
-    // the ⚙ beside the footer's figure opens the settings window, and /progress-settings does anywhere: a press or
+    // the footer's ⚙ opens the settings window, and /progress-settings does anywhere: a press or
     // a command is the person asking, so the pane is placed at any width; one the session cannot place says why, and so
     // does one another plugin's hook refuses
     const isRegistered = E.commands.has('progress-settings')
@@ -410,12 +410,12 @@ const C = {
     ]
   },
   async settings_window_switches_at_once(E) {
-    // auto-close, the sounds and the footer's figure are kept in the store and hold at once, with no reload: each
-    // press turns its button over in the window and does what it says
-    const choices = nodes => ['autoclose', 'sounds', 'speed'].map(k => stateOf(nodes, k)).join()
+    // auto-close and the sounds are kept in the store and hold at once, with no reload: each press turns its button
+    // over in the window and does what it says
+    const choices = nodes => ['autoclose', 'sounds'].map(k => stateOf(nodes, k)).join()
     const w = await E.pane('settings')
     const before = choices(w)
-    for (const key of ['sounds', 'speed', 'autoclose']) await E.press(w, key)
+    for (const key of ['sounds', 'autoclose']) await E.press(w, key)
     const after = choices(await E.pane('settings'))
     // sounds off: a question, a bar waiting on the person and a finish play nothing
     await create(E)
@@ -424,23 +424,22 @@ const C = {
     await E.updatePlan({ intro: 'List', items: [{ content: 'Only', status: 'in_progress' }], scope: 'first_task' })
     await E.updatePlan({ advance: true })
     const played = E.sounds.length
-    // the figure off: the footer keeps its ⚙ alone
-    const foot = await E.footer('desktop', undefined)
-    const isGearOnly = !hasFigure(foot) && labelOf(foot, 'settings') === '⚙\uFE0E'
+    // the footer keeps its ⚙
+    const isGear = labelOf(await E.footer('desktop', undefined), 'settings') === '⚙\uFE0E'
     // auto-close on: the finished bar leaves 30 s after it finished
     for (let i = 0; i < 31; i++) {
       E.tick(1000)
       await E.everyTick()
     }
     const isGone = !E.bar('session')
-    const kept = (await Promise.all(['autoclose', 'sounds', 'speedShown'].map(k => E.$.store.get(k)))).join()
+    const kept = (await Promise.all(['autoclose', 'sounds'].map(k => E.$.store.get(k)))).join()
     // and the sounds on again play the next finish
     await E.press(await E.pane('settings'), 'sounds')
     await E.updatePlan({ intro: 'Again', items: [{ content: 'Only', status: 'completed' }], scope: 'new_task' })
     const playedAgain = E.sounds.length
     return [
-      `buttons ${before} -> ${after}; question, waiting and finish played ${played}; footer ⚙ alone ${isGearOnly}; finished bar gone after 31 s ${isGone}; store ${kept}; sounds on again played ${playedAgain}`,
-      before === 'Off,On,On' && after === 'On,Off,Off' && played === 0 && isGearOnly && isGone && kept === 'true,false,false' && playedAgain === 1,
+      `buttons ${before} -> ${after}; question, waiting and finish played ${played}; footer ⚙ ${isGear}; finished bar gone after 31 s ${isGone}; store ${kept}; sounds on again played ${playedAgain}`,
+      before === 'Off,On' && after === 'On,Off' && played === 0 && isGear && isGone && kept === 'true,false' && playedAgain === 1,
     ]
   },
   async settings_choice_redraws_footer_and_window(E) {
@@ -459,7 +458,7 @@ const C = {
     const window = await readBy(() => E.pane('settings'))
     const rev = () => E.$.__get({ ref: { key: 'prefs' }, initial: null })?.rev ?? 0
     const moved = []
-    for (const key of ['sounds', 'autoclose', 'speed']) {
+    for (const key of ['sounds', 'autoclose']) {
       const before = rev()
       await E.press(await E.pane('settings'), key)
       moved.push(`${key} ${rev() > before}`)
@@ -482,13 +481,13 @@ const C = {
     }
     const out = []
     let ok = true
-    for (const [name, store, expected] of [['store', new Map(), 'On,Off,Off no figure'], ['unreadable store', new Broken(), 'Off,Off,Off no figure']]) {
+    for (const [name, store, expected] of [['store', new Map(), 'On,Off'], ['unreadable store', new Broken(), 'Off,Off']]) {
       const F = await boot(file, store)
-      for (const key of ['autoclose', 'sounds', 'speed']) await F.press(await F.pane('settings'), key)
+      for (const key of ['autoclose', 'sounds']) await F.press(await F.pane('settings'), key)
       const rev = () => F.$.__get({ ref: { key: 'prefs' }, initial: null })?.rev ?? 0
       const shown = async () => {
         const w = await F.pane('settings')
-        return `${['autoclose', 'sounds', 'speed'].map(k => stateOf(w, k)).join()} ${hasFigure(await F.footer('desktop', undefined)) ? 'figure' : 'no figure'}`
+        return ['autoclose', 'sounds'].map(k => stateOf(w, k)).join()
       }
       const before = rev()
       // a draw lands while session.start runs: at its tool registration
@@ -592,17 +591,15 @@ const C = {
     }
   },
   async settings_choices_last_a_new_session() {
-    // the window's choices are kept in the store: the next session starts silent and without the figure
+    // the window's choices are kept in the store: the next session starts silent
     const kept = new Map()
     const A = await boot(file, kept)
     const w = await A.pane('settings')
     await A.press(w, 'sounds')
-    await A.press(w, 'speed')
     const B = await boot(file, kept)
     await create(B)
     await B.call({ id: 't', state: 'done' })
-    const figure = hasFigure(await B.footer('desktop', undefined))
-    return [`next session: sounds played ${B.sounds.length}, figure in the footer ${figure}`, B.sounds.length === 0 && !figure]
+    return [`next session: sounds played ${B.sounds.length}`, B.sounds.length === 0]
   },
   async settings_window_leaves_closing_to_the_engine(E) {
     // the engine draws the pane's close control on every surface and Escape closes it (closeOnEscape), so the window
@@ -615,31 +612,6 @@ const C = {
       `Close buttons: desktop ${closes[0]}; focus starts on the desktop at "${focus[0]}"`,
       closes.join() === '0' && focus[0] === '' && E.panes.get('settings')?.closeOnEscape === true,
     ]
-  },
-  async speed_off_writes_only_the_final_figure(E) {
-    // the figure turned off in the window: a streaming response writes the footer's key at its stop only, not every
-    // second, since on the desktop every write draws each component anew
-    const piece = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-    const pieces = [[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: 30 }, (_, i) => [piece, i === 0 ? 0 : 50])]
-    const writes = async outputTokens => {
-      const write = E.$.__update
-      let n = 0
-      E.$.__update = function (a, fn) {
-        if (a.ref.key === 'speed') n++
-        return write.call(this, a, fn)
-      }
-      try {
-        await E.stream(pieces, { outputTokens })
-      } finally {
-        E.$.__update = write
-      }
-      return n
-    }
-    const shown = await writes(300)
-    await E.press(await E.pane('settings'), 'speed')
-    const hidden = await writes(600)
-    const last = E.$.__get({ ref: { key: 'speed' }, initial: null })
-    return [`writes of the figure over 1.5 s of streaming: shown ${shown}, turned off ${hidden}; last ${JSON.stringify(last)}`, shown >= 2 && hidden === 1 && last?.isLive === false && last.rate > 0]
   },
   async autoclose_command_and_window_agree(E) {
     // /progress-autoclose and the window's button turn the same choice
@@ -786,7 +758,7 @@ const C = {
     const F = await boot(file)
     const w = await F.pane('settings', 'desktop')
     const drawn = key => w.find(n => n.type === 'Button' && n.props.key === key)?.props.label
-    const switches = ['twinkle', 'speed', 'autoclose', 'sounds', 'promptButtons'].map(drawn)
+    const switches = ['twinkle', 'autoclose', 'sounds'].map(drawn)
     const seconds = [10, 30, 60].map(n => drawn(`stay-${n}`))
     const isWide = switches.every(x => x === FIG.repeat(4)) && ['off', 'everywhere'].every(m => drawn(`next-${m}`)?.startsWith(FIG)) && seconds.every((x, i) => x === `${FIG}${[10, 30, 60][i]} s${FIG}`)
     // and it cuts a label wider than the box it sits in with an ellipsis: four figure spaces over the 36 px switch drew
@@ -850,7 +822,7 @@ const C = {
   },
   async settings_window_has_every_word_in_every_language() {
     // each of the 35 languages fills every word of the window: nothing empty or left unfilled, the
-    // footer's figure and the seconds put in, a state on every switch, none falling back to English, no two alike
+    // seconds put in, a state on every switch, none falling back to English, no two alike
     const LANGS = ['am', 'bn', 'bho', 'zh-CN', 'zh-TW', 'da', 'nl', 'en', 'fil', 'fi', 'fr', 'de', 'gu', 'ha', 'hi', 'id', 'it', 'ja', 'kn', 'ko', 'ml', 'mr', 'nb', 'pt-BR', 'ru', 'es-419', 'es', 'sw', 'sv', 'ta', 'te', 'th', 'tr', 'uk', 'vi']
     const F = await boot(file)
     const bad = []
@@ -864,11 +836,10 @@ const C = {
           const said = wordsIn(w)
           const heads = w.filter(n => n.type === 'Text' && n.props.bold).length
           const stays = w.filter(n => n.type === 'Button' && String(n.props.key).startsWith('stay-')).map(n => n.props.label)
-          const states = ['twinkle', 'speed', 'autoclose', 'sounds'].map(k => stateOf(w, k))
+          const states = ['twinkle', 'autoclose', 'sounds'].map(k => stateOf(w, k))
           const isFull =
             heads === 8 &&
             said.every(x => x.trim() !== '' && !/[{}|]|undefined/.test(x)) &&
-            said.some(x => x.includes('tok/s')) &&
             stays.length === 3 &&
             stays.every((x, i) => x.includes(String([10, 30, 60][i]))) &&
             states.every(x => x && !x.includes(':')) &&
@@ -892,7 +863,7 @@ const C = {
     const blue = switches.filter(n => n.props.source.includes('#2C84DB')).map(n => n.props.alt)
     const isThemed = [...switches, ...pictures(desk, 'class="tr"')].every(n => n.props.source.includes('prefers-color-scheme:light'))
     // plain and blank, their hover plate cleared: the desktop draws a Button's label, never its children
-    const isPlainOver = [...['twinkle', 'speed', 'context', 'autoclose', 'sounds', 'promptButtons'], 'stay-10', 'stay-30', 'stay-60', 'next-off', 'next-everywhere'].every(k => {
+    const isPlainOver = [...['twinkle', 'context', 'autoclose', 'sounds'], 'stay-10', 'stay-30', 'stay-60', 'next-off', 'next-everywhere'].every(k => {
       const b = desk.find(n => n.type === 'Button' && n.props.key === k)
       return b?.props.plain === true && b.props.hover?.backgroundColor === '#0000' && (b.children ?? []).length === 0
     })
@@ -904,7 +875,7 @@ const C = {
     const lit = stayButtons(await E.pane('settings', 'desktop')).filter(n => !n.props.dimColor).map(n => unpadded(n.props.label)).join()
     return [
       `blue switches ${blue.join()}; themed ${isThemed}; plain Buttons over them ${isPlainOver}; seconds and next-steps cells ${cells.length}, raised ${raised.join()}; dim while off ${isDimOff}; lit once on: ${lit}`,
-      blue.join() === 'Effects: On,Model colours: On,Step at work: On,Amber on a question: On,Speed: On,Context bar: On,Prompt cache: On,Prompt buttons: On,Agents bar: On,Sounds: On,Chime on a question: On,Chime on the finish: On,Haiku titles and time estimates: On,Learn from past work: On,Buttons on the card: On,First one in the box: On,Suggest commands: On,Side chat: On,You should know: On' && switches.length === 21 && isThemed && isPlainOver && cells.length === 21 && raised.join() === 'Settings tab: Progress,Agent rows: 5,Stays for: 30 s,Next steps: Off,How many: 3,Shortest answer: 80' && isDimOff && lit === '30 s',
+      blue.join() === 'Effects: On,Model colours: On,Step at work: On,Amber on a question: On,Context bar: On,Prompt cache: On,Agents bar: On,Sounds: On,Chime on a question: On,Chime on the finish: On,Haiku titles and time estimates: On,Learn from past work: On,Buttons on the card: On,First one in the box: On,Suggest commands: On,Side chat: On,You should know: On' && switches.length === 19 && isThemed && isPlainOver && cells.length === 20 && raised.join() === 'Settings tab: Progress,Agent rows: 5,Stays for: 30 s,Next steps: Off,How many: 3,Shortest answer: 80' && isDimOff && lit === '30 s',
     ]
   },
   async settings_window_gives_its_lines_a_row_on_a_narrow_terminal() {
@@ -939,101 +910,6 @@ const C = {
     const r = [await foot(false), await foot(true), desk]
     // the footer's one button is the settings ⚙, drawn where a click reaches it
     return [`mobile footer ${r[0]}/${r[1]}, desktop ${r[2]}`, r.join() === '0,1,1']
-  },
-  async footer_reads_tokens_per_second(E) {
-    // the footer is no button but a reading: a gauge and the main conversation's tokens per second. While a response
-    // streams the figure is live; at its stop it is the API's output_tokens over the time from the first piece
-    const label = async surface => {
-      const nodes = await E.footer(surface, true)
-      const text = nodes.filter(n => n.type === 'Text').flatMap(n => n.children).join('')
-      const dim = nodes.find(n => n.type === 'Text')?.props?.dimColor
-      return { text, dim }
-    }
-    const before = await label('desktop')
-    // 36 characters every 50 ms is about 200 tokens a second at 3.6 characters a token
-    const piece = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-    const pieces = [[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: 30 }, (_, i) => [piece, i === 0 ? 0 : 50])]
-    let live = null
-    // a read that throws fails the case instead of the whole run, and the timer stops even when the stream throws
-    let lost
-    const watch = setInterval(() => label('desktop').then(l => {
-      if (!l.dim && live === null) live = l.text
-    }, err => (lost ??= err)), 120)
-    const started = performance.now()
-    let passed
-    try {
-      passed = await E.stream(pieces, { outputTokens: 300 })
-    } finally {
-      clearInterval(watch)
-    }
-    if (lost) throw lost
-    const took = (performance.now() - started) / 1000
-    const after = await label('desktop')
-    const rate = Number(after.text.replace(/[^\d.]/g, ''))
-    // an agent's stream on another model leaves the figure alone
-    await E.stream([[piece, 0], [piece, 600]], { agentId: 'ag1', outputTokens: 999 })
-    const untouched = (await label('desktop')).text === after.text
-    const liveRate = Number(String(live).replace(/[^\d.]/g, ''))
-    const ok =
-      before.text.startsWith('⚡') && before.text.includes('– tok/s') && before.dim && passed.length === 32 &&
-      live !== null && liveRate > 120 && liveRate < 300 &&
-      after.dim && rate >= 300 / took - 1 && rate < 300 / (took - 0.2) && untouched
-    return [`before "${before.text}"; live "${live}"; after "${after.text}" (≈${Math.round(300 / took)} over the whole stream); agent leaves it ${untouched}`, ok]
-  },
-  async hidden_thinking_counts_from_the_response_start(E) {
-    // thinking arrives as empty pieces while its tokens are generated: the clock starts at the response's first piece,
-    // and no live figure is shown while the model thinks out of sight
-    const label = async () => {
-      const t = (await E.footer('desktop', true)).find(n => n.type === 'Text')
-      return { text: t.children.join(''), dim: t.props.dimColor }
-    }
-    const think = { kind: 'thinking', index: 0, text: '' }
-    const pieces = [[{ kind: 'engine', ref: 1 }, 0], [think, 0], [think, 300], [think, 300], [think, 300], [{ kind: 'tool', index: 1, id: 'x', name: 'Read' }, 300], [{ kind: 'input', index: 1, json: '{"a":1}' }, 50]]
-    let isBrightWhileThinking = false
-    let lost
-    const watch = setInterval(() => label().then(l => {
-      if (!l.dim) isBrightWhileThinking = true
-    }, err => (lost ??= err)), 100)
-    const started = performance.now()
-    try {
-      await E.stream(pieces, { outputTokens: 120 })
-    } finally {
-      clearInterval(watch)
-    }
-    if (lost) throw lost
-    const took = (performance.now() - started) / 1000
-    const rate = Number((await label()).text.replace(/[^\d.]/g, ''))
-    // counted from the first visible piece it would read 120 / 0.05 s
-    const ok = !isBrightWhileThinking && rate >= 120 / took - 1 && rate < 120 / (took - 0.2)
-    return [`${rate} tok/s over ${took.toFixed(2)} s (≈${Math.round(120 / took)}); bright while thinking ${isBrightWhileThinking}`, ok]
-  },
-  async speed_is_an_average_over_time(E) {
-    // the figure is all the tokens over all the time of the recent responses, not a mean of their speeds: 200 tokens in
-    // 1 s and 200 in 2 s read 400 / 3 s ≈ 133, not (200 + 100) / 2 = 150. Another model starts it over.
-    // The meter reads performance.now() and the stream's waits are real timers, which fire a millisecond early or late
-    // (999 ms makes 50 tokens read 50.05, over the "<= 50" bound), so the case runs on a virtual clock: a wait moves
-    // the clock by exactly its length and nothing else does
-    const realNow = performance.now
-    const realSleep = E.sleep
-    let clock = 1000
-    performance.now = () => clock
-    E.sleep = async ms => void (clock += ms)
-    try {
-      const text = async () => (await E.footer('desktop', true)).find(n => n.type === 'Text').children.join('')
-      const rate = s => Number(s.replace(/[^\d.]/g, ''))
-      const response = ms => [[{ kind: 'engine', ref: 1 }, 0], [{ kind: 'text', index: 0, text: 'x'.repeat(40) }, ms]]
-      await E.stream(response(1000), { outputTokens: 200 })
-      await E.stream(response(2000), { outputTokens: 200 })
-      const both = rate(await text())
-      await E.stream(response(1000), { outputTokens: 50, model: 'claude-haiku-5-5' })
-      const other = rate(await text())
-      // 400 tokens / 3 s = 133.3 shown as 133; a mean of the two speeds would read 150
-      const ok = both === 133 && other === 50
-      return [`two responses ${both} (time-weighted 133.3, mean of speeds would be 150); another model ${other}`, ok]
-    } finally {
-      performance.now = realNow
-      E.sleep = realSleep
-    }
   },
   async pill_glide_is_not_replayed(E) {
     // the desktop rebuilds the bar's picture when something near it redraws; a glide kept in it would play again and
@@ -1468,20 +1344,6 @@ const C = {
     const arrows = v.strips.filter(x => x.includes('\u21b3')).length
     return [`kept ${kept}, strips ${v.strips.length}, with an arrow ${arrows}`, kept === 'K:running:0' && v.strips.length === 1 && arrows === 0]
   },
-  async footer_speed_comes_back_after_a_clear(E) {
-    // /clear wipes the footer's figure with the state; the next response writes it again even when it reads the same
-    const text = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-    const label = async () => (await E.footer('desktop', false)).filter(n => n.type === 'Text').map(n => (n.children ?? []).join('')).join(' ')
-    await E.stream([[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: 30 }, (_, i) => [text, i ? 50 : 0])], { outputTokens: 300 })
-    const before = await label()
-    await E.sessionEnd('clear')
-    E.switchSession('session-2')
-    const wiped = await label()
-    await E.stream([[{ kind: 'engine', ref: 2 }, 0], [text, 0], [text, 50]], { outputTokens: 10 })
-    const after = await label()
-    const figure = x => x.match(/\d+ tok\/s/)?.[0] ?? null
-    return [`before "${before.trim()}", wiped "${wiped.trim()}", after a short reply "${after.trim()}"`, figure(before) !== null && figure(wiped) === null && figure(after) === figure(before)]
-  },
   async line_names_the_stage_of_its_step(E) {
     // Claude finishes steps out of order: a step ahead marked done with the old one left active, or a jump to a later
     // step over open ones. The line under the bar names the step at work with the stage that step belongs to
@@ -1793,59 +1655,6 @@ const C = {
     return [`after the answer: ${after}; there after 40 s ${!!E.bar('rel')}`, after.startsWith('done Release: done') && !E.bar('rel')]
   },
   // audit meter: B01
-  async server_tool_wait_is_not_writing(E) {
-    // a response that waits mid-way on a tool the API runs itself (the advisor) reads its writing speed, not 3x less:
-    // the figure dims through the wait instead of standing bright and frozen, and does not drop once the text resumes
-    const label = async () => {
-      const t = (await E.footer('desktop', true)).find(n => n.type === 'Text')
-      return { text: t.children.join(''), dim: Boolean(t.props.dimColor) }
-    }
-    const rate = s => Number(s.replace(/[^\d.]/g, ''))
-    // when the last piece before the wait and the one that ends it really arrive: a busy machine delays both
-    const seen = {}
-    const marked = (name, chunk) => ({
-      ...chunk,
-      get kind() {
-        seen[name] ??= performance.now()
-        return chunk.kind
-      },
-    })
-    // 18 characters every 60 ms is about 83 tokens a second at 3.6 characters a token
-    const piece = () => ({ kind: 'text', index: 0, text: 'x'.repeat(18) })
-    const run = n => Array.from({ length: n }, () => [piece(), 60])
-    const before = [...run(19), [marked('last', piece()), 60]]
-    const pieces = [[{ kind: 'engine', ref: 1 }, 0], ...before, [{ kind: 'engine', ref: 2 }, 0], [marked('back', { kind: 'engine', ref: 3 }), 2500], ...run(25)]
-    const serverToolUses = [{ id: 'a1', name: 'advisor', input: {}, startedAt: 1000, endedAt: 3500 }]
-    const started = performance.now()
-    const samples = []
-    const ticks = []
-    // the engine's clock goes on while no piece comes; the footer is read as the person would see it
-    // a tick or a read that throws fails the case instead of the whole run, and the timers stop even when the stream throws
-    let lost
-    const clock = setInterval(() => {
-      const at = performance.now()
-      E.everyTick().then(() => ticks.push({ at, done: performance.now() }), err => (lost ??= err))
-    }, 500)
-    const watch = setInterval(() => label().then(l => samples.push({ at: performance.now(), ...l }), err => (lost ??= err)), 100)
-    try {
-      await E.stream(pieces, { outputTokens: 225, serverToolUses })
-    } finally {
-      clearInterval(clock)
-      clearInterval(watch)
-    }
-    if (lost) throw lost
-    const took = (performance.now() - started) / 1000
-    const after = rate((await label()).text)
-    // the wait is seen on the first clock tick a second past the last piece; from then until the text resumes
-    const seenAt = ticks.find(k => k.at >= seen.last + 1000)?.done ?? Infinity
-    const waiting = samples.filter(s => s.at >= seenAt && s.at < seen.back)
-    const resumed = samples.filter(s => s.at > seen.back && !s.dim).at(-1)
-    const writing = 225 / (took - 2.5)
-    const whole = 225 / took
-    const ok = waiting.length > 0 && waiting.every(s => s.dim) && resumed !== undefined && rate(resumed.text) > (writing + whole) / 2 && Math.abs(after - writing) <= 4
-    const shown = waiting.map(s => `${s.text}${s.dim ? ' dim' : ' BRIGHT'}`).join(', ')
-    return [`during the wait: ${shown}; after it "${resumed?.text}"; final ${after} (writing ≈${Math.round(writing)}, whole stream ≈${Math.round(whole)})`, ok]
-  },
   async strip_morph_plays_once(E) {
     // a strip's change of word or colour morphs once: a redraw inside the morph's 0.2 s goes on with it from where it
     // got to, and later redraws, for another agent's work, show the strip standing, no word blurring in again
@@ -1929,41 +1738,6 @@ const C = {
     await E.reload()
     const back = E.plans().map(p => p.id).join() || 'none'
     return [`saved ${saved} bar; bars after ✕ ${closed}; after a reload: ${back}`, saved === 1 && closed === 0 && back === 'none']
-  },
-  async cut_session_end_still_rewrites_the_footer(E) {
-    // a session.end whose save is cut short still notes the end: the host wipes the footer's figure with the state, and
-    // the next session's first short reply writes the same figure again rather than leaving the footer blank
-    const text = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-    const label = async () => (await E.footer('desktop', false)).filter(n => n.type === 'Text').map(n => (n.children ?? []).join('')).join(' ').trim()
-    await E.stream([[{ kind: 'engine', ref: 1 }, 0], [text, 0], [text, 520], [text, 520]], { outputTokens: 300 })
-    const before = await label()
-    await create(E)
-    // the save is cut at the bound: the session's last read of its bars rejects, and the handler goes on to its finally
-    const get = E.$.__get
-    let cut = false
-    E.$.__get = function (a) {
-      if (a.ref.key === 'plans' && !cut) {
-        cut = true
-        throw new Error('aborted')
-      }
-      return get.call(this, a)
-    }
-    try {
-      await E.sessionEnd('clear')
-    } catch {
-      // the cut handler rejects, as it does at the bound
-    } finally {
-      E.$.__get = get
-    }
-    // the host wipes the state after a cut session.end as well
-    E.$.__update({ ref: { key: 'speed' } }, () => ({ rate: null, isLive: false }))
-    E.$.__update({ ref: { key: 'plans' } }, () => [])
-    E.switchSession('session-2')
-    const wiped = await label()
-    await E.stream([[{ kind: 'engine', ref: 2 }, 0], [text, 0], [text, 50]], { outputTokens: 10 })
-    const after = await label()
-    const figure = x => x.match(/\d+ tok\/s/)?.[0] ?? null
-    return [`cut ${cut}; before "${before}", wiped "${wiped}", after a short reply "${after}"`, cut && figure(before) !== null && figure(wiped) === null && figure(after) === figure(before)]
   },
   // final review, drawing: #17/#45
   async wave_goes_on_from_a_whole_column(E) {
@@ -2073,98 +1847,6 @@ const C = {
     const names = (await E.view('t')).strips.map(src => (src.match(/class="sn">(.*?)<\/text>/)?.[1] ?? '').replace(/<[^>]*>/g, ''))
     return [names.join('; '), names.join('|') === 'Sonnet helper (sonnet 4)|Haiku helper (haiku 4.5)']
   },
-  async live_speed_learns_a_character_by_time(E) {
-    // a short tool call pays ~120 tokens no character shows, written before its first piece: what a character is worth
-    // is learned by time, so the long text after it reads bright within a quarter of its final figure, not half again
-    // as high as the tokens over characters had it (#29). performance.now plays a clock the pieces move
-    const was = Object.getOwnPropertyDescriptor(globalThis, 'performance')
-    let T = 5000
-    Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true, writable: true })
-    // pieces as [chunk, ms after the one before]: the clock moves as the engine pulls each one
-    const timed = ps => (function* () { for (const [c, ms] of ps) { T += ms; yield [c, 0] } })()
-    const size = ps => ps.reduce((n, [c]) => n + (c.text ?? c.json ?? c.name ?? '').length, 0)
-    const writes = []
-    const orig = E.$.__update.bind(E.$)
-    E.$.__update = (a, fn) => { const v = orig(a, fn); if (a.ref.key === 'speed') writes.push(v); return v }
-    try {
-      // 27 characters every 50 ms: 150 tokens a second at 3.6 characters a token, the call's overhead too (0.8 s)
-      const x = { kind: 'text', index: 0, text: 'x'.repeat(27) }
-      const call = [[{ kind: 'engine', ref: 1 }, 0], [x, 800], [{ kind: 'tool', index: 1, id: 'r', name: 'Read' }, 50], ...Array.from({ length: 21 }, () => [{ kind: 'input', index: 1, json: 'a'.repeat(27) }, 50])]
-      await E.stream(timed(call), { outputTokens: 120 + Math.round(size(call) / 3.6) })
-      const from = writes.length
-      const long = [[{ kind: 'engine', ref: 2 }, 0], ...Array.from({ length: 301 }, (_, i) => [x, i ? 50 : 0])]
-      await E.stream(timed(long), { outputTokens: Math.round(size(long) / 3.6) })
-      const bright = writes.slice(from).filter(w => w.isLive).map(w => Math.round(w.rate))
-      const t = (await E.footer('desktop', true)).find(n => n.type === 'Text')
-      const final = Number(t.children.join('').replace(/[^\d.]/g, ''))
-      const off = Math.max(...bright.map(r => Math.abs(r / final - 1)))
-      return [`15 s of text after the call: bright ${Math.min(...bright)}..${Math.max(...bright)} in ${bright.length} writes, final ${final}${t.props.dimColor ? ' dim' : ' BRIGHT'}, up to ${Math.round(off * 100)}% off`, bright.length >= 3 && off <= 0.25 && t.props.dimColor === true]
-    } finally {
-      Object.defineProperty(globalThis, 'performance', was)
-    }
-  },
-  async live_speed_takes_the_lower_median(E) {
-    // of an even count of learned factors the live estimate takes the lower one: after a short reply worth 0.4 token a
-    // character and a long one worth 0.25, the next long text reads bright near its final figure, not 0.4/0.25 as high
-    const was = Object.getOwnPropertyDescriptor(globalThis, 'performance')
-    let T = 5000
-    Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true, writable: true })
-    const timed = ps => (function* () { for (const [c, ms] of ps) { T += ms; yield [c, 0] } })()
-    const writes = []
-    const orig = E.$.__update.bind(E.$)
-    E.$.__update = (a, fn) => { const v = orig(a, fn); if (a.ref.key === 'speed') writes.push(v); return v }
-    try {
-      // 27 characters every 50 ms; a reply of n pieces runs (n - 1) x 50 ms, its first piece not timed
-      const x = { kind: 'text', index: 0, text: 'x'.repeat(27) }
-      const reply = n => timed([[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: n }, (_, i) => [x, i ? 50 : 0])])
-      await E.stream(reply(23), { outputTokens: Math.round(0.4 * 22 * 27) })
-      await E.stream(reply(61), { outputTokens: Math.round(0.25 * 60 * 27) })
-      const from = writes.length
-      await E.stream(reply(601), { outputTokens: Math.round(0.25 * 600 * 27) })
-      const bright = writes.slice(from).filter(w => w.isLive).map(w => Math.round(w.rate))
-      const t = (await E.footer('desktop', true)).find(n => n.type === 'Text')
-      const final = Number(t.children.join('').replace(/[^\d.]/g, ''))
-      const off = Math.max(...bright.map(r => Math.abs(r / final - 1)))
-      return [`30 s of text: bright from ${bright[0]} to ${bright.at(-1)} in ${bright.length} writes, final ${final}${t.props.dimColor ? ' dim' : ' BRIGHT'}, up to ${Math.round(off * 100)}% off`, bright.length >= 5 && off <= 0.25 && Math.abs(bright.at(-1) / final - 1) <= 0.05 && t.props.dimColor === true]
-    } finally {
-      Object.defineProperty(globalThis, 'performance', was)
-    }
-  },
-  async retried_response_is_timed_from_the_retry(E) {
-    // an engine piece, then 1.5 s of backoff and the new request's wait, then the response: the marker does not start
-    // its clock, so 210 tokens written in 1 s read 210 tok/s, not 210 over the 2.5 s from the marker (#30)
-    const was = Object.getOwnPropertyDescriptor(globalThis, 'performance')
-    let T = 5000
-    Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true, writable: true })
-    const timed = ps => (function* () { for (const [c, ms] of ps) { T += ms; yield [c, 0] } })()
-    try {
-      const x = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-      await E.stream(timed([[{ kind: 'engine', ref: 1 }, 0], [{ kind: 'engine', ref: 2 }, 1500], ...Array.from({ length: 21 }, (_, i) => [x, i ? 50 : 0])]), { outputTokens: 210 })
-      const t = (await E.footer('desktop', true)).find(n => n.type === 'Text')
-      const text = t.children.join('').trim()
-      return [`"${text}"${t.props.dimColor ? ' dim' : ' BRIGHT'} (210 tokens: 1 s from the retry = 210, 2.5 s from the marker = 84)`, text.replace(/\s+/g, ' ') === '⚡ 210 tok/s' && t.props.dimColor === true]
-    } finally {
-      Object.defineProperty(globalThis, 'performance', was)
-    }
-  },
-  async server_tool_gap_is_no_retry(E) {
-    // a 1.2 s gap before the text that the API spent running a tool itself (the advisor) looks like a retry, but its
-    // wait is taken off already: the clock is not started over too, so 480 tokens in 2.4 s of writing read 200, not 400
-    const was = Object.getOwnPropertyDescriptor(globalThis, 'performance')
-    let T = 5000
-    Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true, writable: true })
-    const timed = ps => (function* () { for (const [c, ms] of ps) { T += ms; yield [c, 0] } })()
-    try {
-      const x = { kind: 'text', index: 0, text: 'x'.repeat(36) }
-      const serverToolUses = [{ id: 'a1', name: 'advisor', input: {}, startedAt: 1000, endedAt: 2200 }]
-      await E.stream(timed([[{ kind: 'engine', ref: 1 }, 0], [{ kind: 'engine', ref: 2 }, 1200], ...Array.from({ length: 49 }, (_, i) => [x, i ? 50 : 0])]), { outputTokens: 480, serverToolUses })
-      const t = (await E.footer('desktop', true)).find(n => n.type === 'Text')
-      const text = t.children.join('').trim()
-      return [`"${text}"${t.props.dimColor ? ' dim' : ' BRIGHT'} (480 tokens in 2.4 s of writing = 200; the wait taken off twice = 400)`, text.replace(/\s+/g, ' ') === '⚡ 200 tok/s' && t.props.dimColor === true]
-    } finally {
-      Object.defineProperty(globalThis, 'performance', was)
-    }
-  },
   // final review, follow-ups found while writing its tests
   async resting_teammate_kept_by_the_next_task_folds_after_it_shuts_down(E) {
     // a pane teammate resting between its turns keeps its Done strip under the next task, and nothing folds it while it
@@ -2229,6 +1911,95 @@ const C = {
     const ok = begins(first) === 'begin="-0.000s" begin="-0.000s"' && begins(mid) === 'begin="-0.037s" begin="-0.037s"' && mid !== next
     return [`at the move ${begins(first)}; 37 ms on ${begins(mid)}; 3 ms later a new source ${mid !== next}`, ok]
   },
+  async main_loop_stream_has_no_speed_figure(E) {
+    // a streamed response of the main loop reaches the next hook whole and writes no speed state; the footer draws no
+    // tokens per second, and neither settings tab offers a row for it
+    let writes = 0
+    const write = E.$.__update
+    E.$.__update = function (a, fn) {
+      if (a.ref.key === 'speed') writes++
+      return write.call(this, a, fn)
+    }
+    const piece = { kind: 'text', index: 0, text: 'x'.repeat(36) }
+    const pieces = [[{ kind: 'engine', ref: 1 }, 0], ...Array.from({ length: 30 }, (_, i) => [piece, i === 0 ? 0 : 50])]
+    let passed
+    try {
+      passed = await E.stream(pieces, { outputTokens: 300 })
+    } finally {
+      E.$.__update = write
+    }
+    const isFigure = hasFigure(await E.footer('desktop', true))
+    const rows = []
+    await E.command('progress-settings')
+    for (const tab of ['progress', 'app']) {
+      await E.press(await E.pane('settings', 'desktop'), `tab-${tab}`)
+      const w = await E.pane('settings', 'desktop')
+      rows.push(w.some(n => n.type === 'Button' && ['speed', 'app-speed'].includes(n.props.key)) || w.some(n => n.type === 'Box' && ['row-speed', 'row-app-speed'].includes(n.props.key)))
+    }
+    return [`${passed.length} pieces passed on, ${writes} speed writes, figure ${isFigure}, speed rows ${rows.join()}`, passed.length === 32 && writes === 0 && !isFigure && rows.join() === 'false,false']
+  },
+  async closing_the_side_chat_ends_it(E) {
+    // closed by the person, the side chat stops its answer and ends, as the app's own does; the last one can be opened
+    // again. A reload of the mod closes the pane as well, and keeps the chat
+    const SIDE = 'mels-better-clawd-side'
+    const texts = async () => wordsIn(await E.pane(SIDE, 'desktop')).join('|')
+    const close = kind => E.raw('ui.close', { id: SIDE, origin: { kind } })
+    let isCut = false
+    const resolve = E.$.ui.resolve
+    E.$.ui.resolve = e => ({ ...resolve(e), Input: 'Input', Markdown: 'Markdown' })
+    E.$.model.stream = (_, { signal }) => {
+      signal.addEventListener('abort', () => (isCut = true))
+      const pieces = (async function* () {
+        yield { text: 'It is' }
+        await new Promise(r => signal.addEventListener('abort', r))
+      })()
+      pieces.result = new Promise(r => signal.addEventListener('abort', () => r({ isAnswered: false, reason: 'aborted' })))
+      return pieces
+    }
+    const field = (await E.pane(SIDE, 'desktop')).find(n => n.type === 'Input')
+    field.props.onSubmit('Why is it off?')
+    await new Promise(r => setTimeout(r, 20))
+    const open = await texts()
+    await close('unload')
+    const reloaded = await texts()
+    await close('person')
+    const closed = await texts()
+    await E.press(await E.pane(SIDE, 'desktop'), 'side-reopen')
+    const again = await texts()
+    const has = t => t.includes('Why is it off?')
+    return [`asked ${has(open)}; after a reload ${has(reloaded)}; closed: cut ${isCut}, gone ${!has(closed)}; reopened ${has(again)}`, has(open) && has(reloaded) && isCut && !has(closed) && has(again)]
+  },
+  async closing_the_context_pane_drops_its_counts(E) {
+    // what /context tells is kept while the pane is open; counts that come back after it was closed are dropped
+    const PANE = 'mels-better-clawd-context'
+    const held = () => E.$.__get({ ref: { key: 'ctxBreakdown' }, initial: null })
+    const breakdown = { categories: [{ name: 'Messages', tokens: 9, color: 'claude', kind: 'used' }], rawMaxTokens: 100, model: 'm', isAutoCompactEnabled: false, memoryFiles: [], mcpTools: [], agents: [] }
+    let give
+    E.$.session.usage = async args => {
+      if (args?.breakdown === 'full') await new Promise(r => (give = r))
+      return { context: { tokens: 9, window: 100, percent: 9, ...(args ? { breakdown } : {}) } }
+    }
+    await E.footer('desktop', undefined)
+    await E.raw('session.measure', { context: { tokens: 9, window: 100, percent: 9 }, changed: [] })
+    await E.press(await E.footer('desktop', undefined), 'context-figure')
+    await new Promise(r => setTimeout(r, 10))
+    const counting = held()?.state
+    // the mod loads anew in the middle of it: the count is over, and can be asked for again
+    await E.sessionStart()
+    const reloaded = held()?.state
+    const again = E.press(await E.pane(PANE, 'desktop'), 'ctx-refresh')
+    await new Promise(r => setTimeout(r, 10))
+    // a redraw while the pane is up, then the close
+    await E.pane(PANE, 'desktop')
+    await E.raw('ui.close', { id: PANE, origin: { kind: 'person' } })
+    give()
+    await again
+    await new Promise(r => setTimeout(r, 10))
+    const isClean = held() === null
+    // left open over a /clear, it has a way to count again
+    const hasButton = (await E.pane(PANE, 'desktop')).some(n => n.type === 'Button' && n.props.key === 'ctx-refresh')
+    return [`while counting ${counting}; after a reload ${reloaded}; closed clean ${isClean}; a button without counts ${hasButton}`, counting === 'counting' && reloaded === 'failed' && isClean && hasButton]
+  },
   async footer_figure_change_redraws_a_gliding_bar(E) {
     // the footer's figure changes 120 ms into the finishing glide and the desktop asks the band again. Drawn anew, the
     // glide goes on from 0.12 s; handed back as drawn at the move, that very source rebuilt would play the glide over
@@ -2240,7 +2011,7 @@ const C = {
     const begin = s => s.match(/<animateTransform[^>]*begin="-([\d.]+)s"/)?.[1]
     const atMove = track(await E.reask())
     E.tick(120)
-    E.$.__update({ ref: { key: 'speed' }, initial: { rate: null, isLive: false } }, s => ({ ...s, rate: 142, isLive: true }))
+    E.$.__update({ ref: { key: 'context' }, initial: null }, () => ({ tokens: 142_000, window: 200_000, percent: 71 }))
     const after = track(await E.reask())
     E.tick(40)
     const quiet = track(await E.reask())

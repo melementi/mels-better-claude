@@ -3,6 +3,11 @@ import { labelWidth } from './svg-text'
 
 // The desktop's drawn controls: the fold chevron, the switch, the segmented control and the rule between rows.
 
+// the footer's settings control on the desktop: ⚙ asked for in its text form (U+FE0E), one colour with the chip the
+// desktop draws a footer Button as, where a font might pick a coloured emoji. The footer draws no pictures, only text
+// and Buttons, so an icon there is a character
+export const GEAR_TEXT = '⚙\uFE0E'
+
 // the desktop's fold control: Lucide "chevron-up" (fold) or "chevron-down" (show); a Button's label is text only, so
 // the picture is centred in the cell and a blank Button over it, centred the same way, takes the presses and draws its
 // own hover and focus ring around it (a picture laid over the Button would take the pointer)

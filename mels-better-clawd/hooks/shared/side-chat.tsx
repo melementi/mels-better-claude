@@ -5,6 +5,7 @@ import type { EngineInterface } from 'claude-code'
 
 import { NAME } from '../name'
 import { askAloud } from './ask'
+import { live } from './live'
 import { cleanPage } from './next-steps'
 import type { SideTurn } from '../../types'
 
@@ -12,8 +13,6 @@ export const SIDE_PANE = `${NAME}-side`
 const TURNS_KEPT = 20
 // earlier turns go along with a new question, the latest of them
 const TURNS_SENT = 6
-// the pane is drawn anew this often at most while an answer is written
-const DRAW_MS = 250
 
 const turns = atom({ plugin: 'mels-better-clawd', key: 'sideChat' } as const, [] as SideTurn[])
 
@@ -21,6 +20,8 @@ type Drawing = Parameters<EngineInterface['ui']['resolve']>[0]
 
 // what is typed and not yet sent: the desktop builds the pane anew at a redraw, and the field with it
 let typed = ''
+export const typedSoFar = () => typed
+export const noteTyped = (v: string) => void (typed = v)
 let writing: AbortController | null = null
 
 export function sidePrompt(before: readonly SideTurn[], q: string): string {
@@ -52,7 +53,8 @@ export function resetSide() {
   typed = ''
 }
 
-export async function askSide($: EngineInterface, question: string) {
+// `about` is the note the question is about, drawn in place of the question's words
+export async function askSide($: EngineInterface, question: string, about?: SideTurn['about']) {
   const q = question.trim()
   if (q === '') return
   // one at a time: a new question takes the place of the answer still being written
@@ -60,13 +62,13 @@ export async function askSide($: EngineInterface, question: string) {
   const mine = (writing = new AbortController())
   typed = ''
   const before = await read($, turns)
-  await update($, turns, list => [...list.map(t => (t.state === 'writing' ? { ...t, state: 'failed' as const } : t)), { q, a: '', state: 'writing' as const }].slice(-TURNS_KEPT))
+  await update($, turns, list => [...list.map(t => (t.state === 'writing' ? { ...t, state: 'failed' as const } : t)), { q, a: '', state: 'writing' as const, ...(about ? { about } : {}) }].slice(-TURNS_KEPT))
   let drawnAt = 0
   const isMine = () => writing === mine
   try {
     const r = await askAloud($, 'chat', sidePrompt(before, q), async text => {
       const now = await $.clock.now()
-      if (!isMine() || now - drawnAt < DRAW_MS) return
+      if (!isMine() || now - drawnAt < live.sideDrawMs) return
       drawnAt = now
       await last($, { a: cleanPage(text) })
     }, mine.signal)
@@ -79,12 +81,24 @@ export async function askSide($: EngineInterface, question: string) {
   }
 }
 
-export async function openSide($: EngineInterface, question = '') {
+export async function openSide($: EngineInterface, question = '', about?: SideTurn['about']) {
   await $.ui.open({ id: SIDE_PANE, title: 'Side chat', focus: true, closeOnEscape: true })
-  if (question.trim() !== '') await askSide($, question)
+  if (question.trim() !== '') await askSide($, question, about)
 }
 
-async function toChat($: EngineInterface, t: SideTurn) {
+// the answer being written ends where it is
+export async function stopAnswer($: EngineInterface) {
+  stopSide()
+  const latest = (await read($, turns)).at(-1)
+  if (latest?.state === 'writing') await last($, { state: latest.a === '' ? 'failed' : 'done' })
+}
+
+export async function clearSide($: EngineInterface) {
+  resetSide()
+  if ((await read($, turns)).length > 0) await update($, turns, () => [])
+}
+
+export async function toChat($: EngineInterface, t: SideTurn) {
   const text = `From a side chat. I asked: ${t.q}\n\nThe answer was:\n${t.a}\n\n`
   const box = await $.prompt.read().catch(() => null)
   const filled = await $.prompt.fill(box && box.text.trim() !== '' ? { text: `\n${text}`, mode: 'append' } : { text }).catch(() => null)
@@ -109,15 +123,9 @@ export async function renderSide($: EngineInterface, e: Drawing) {
       <Input key="side-ask" rows={2} autoFocus placeholder={list.length === 0 ? 'Ask a question' : 'Ask another'} submitLabel="ask" value={typed} onInput={v => void (typed = v)} onSubmit={v => void askSide($, v).catch(fail)} />
       {latest ? (
         <Box flexDirection="row" gap={1}>
-          {isWriting ? <Button key="side-stop" label="Stop" onPress={() => {
-            stopSide()
-            return last($, { state: latest.a === '' ? 'failed' : 'done' })
-          }} /> : null}
+          {isWriting ? <Button key="side-stop" label="Stop" onPress={() => stopAnswer($)} /> : null}
           {latest.state === 'done' && latest.a !== '' ? <Button key="side-use" label="Put in the message box" onPress={() => toChat($, latest)} /> : null}
-          <Button key="side-clear" plain dimColor label="Clear" onPress={() => {
-            resetSide()
-            return update($, turns, () => [])
-          }} />
+          <Button key="side-clear" plain dimColor label="Clear" onPress={() => clearSide($)} />
         </Box>
       ) : null}
     </Box>

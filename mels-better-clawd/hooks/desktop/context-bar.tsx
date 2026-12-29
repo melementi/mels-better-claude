@@ -3,19 +3,18 @@ import type { EngineInterface, RenderInput, Next, SessionPromptCache } from 'cla
 import { NAME } from '../name'
 import { renderContextPane } from './context-pane'
 import { readTuning } from '../shared/tuned'
-import { ctxAgentRows, ctxChip, ctxFigure } from './context'
+import { ctxAgentRows, ctxBreakdown, ctxChip, ctxFigure } from './context'
 import type { CtxReading, CtxAgentRow } from './context'
 import { sudoFigure, readSudo } from '../shared/sudo'
 import { cacheFigure } from '../shared/cache-figure'
 import { live } from '../shared/live'
-import { speedLabel, GEAR_TEXT } from '../shared/speed-meter'
+import { GEAR_TEXT } from './controls'
 import { profileOf } from '../shared/view'
 import { desk } from './live'
-import type { Speed, Prefs, CacheFigure } from '../../types'
+import type { Prefs, CacheFigure, CtxBreakdown } from '../../types'
 
 // The footer's row on the desktop, and what it reads for it: the context figure and the prompt cache.
 
-const speed = atom({ plugin: 'mels-better-clawd', key: 'speed' } as const, { rate: null, isLive: false } as Speed)
 // the settings window's choices as the session holds them (null until the session starts)
 const prefs = atom({ plugin: 'mels-better-clawd', key: 'prefs' } as const, null as Prefs | null)
 // the session's context as the engine last read it (hooks/desktop/context.ts draws it); null before a first read
@@ -23,6 +22,10 @@ const context = atom({ plugin: 'mels-better-clawd', key: 'context' } as const, n
 const cache = atom({ plugin: 'mels-better-clawd', key: 'cache' } as const, null as CacheFigure | null)
 // the live agents' context rows as last read (the Context pane draws them); written only when one moved
 const ctxAgents = atom({ plugin: 'mels-better-clawd', key: 'ctxAgents' } as const, [] as CtxAgentRow[])
+
+// what /context tells, while the pane is open, and the lists of it that are open
+const breakdown = atom({ plugin: 'mels-better-clawd', key: 'ctxBreakdown' } as const, null as CtxBreakdown | null)
+const openLists = atom({ plugin: 'mels-better-clawd', key: 'ctxOpen' } as const, [] as string[])
 
 export const CONTEXT_PANE = `${NAME}-context`
 
@@ -88,18 +91,42 @@ export async function refreshContext($: EngineInterface) {
   if (JSON.stringify(rows) !== JSON.stringify(await read($, ctxAgents))) await update($, ctxAgents, () => rows)
 }
 
+// counts that come back once the pane is closed, or was asked to count again, are dropped
+let counting = 0
+// the local estimate shows at once; the exact counts, the token-count requests /context makes, take its place. No model
+// answers any of it. Read when the pane opens and when asked to: a turn's own changes show in the session's line
+async function countContext($: EngineInterface) {
+  const mine = ++counting
+  for (const detail of ['summary', 'full'] as const) {
+    const u = await Promise.resolve()
+      .then(() => $.session.usage({ breakdown: detail }))
+      .catch(() => null)
+    if (mine !== counting) return
+    const b = u?.context?.breakdown
+    if (b?.categories) await update($, breakdown, () => ctxBreakdown(b, detail === 'full'))
+    else if (detail === 'full') await update($, breakdown, held => (held ? { ...held, state: 'failed' as const } : held))
+  }
+}
+
+// at the session's start and end: a count still out belongs to the session, or the load of the mod, before
+export async function settleCount($: EngineInterface) {
+  counting++
+  if ((await read($, breakdown))?.state === 'counting') await update($, breakdown, held => (held ? { ...held, state: 'failed' as const } : held))
+}
+
 async function openContextPane($: EngineInterface) {
   desk.isCtxPaneOpen = true
   desk.isLimitDue = true
-  return $.ui.open({ id: CONTEXT_PANE, title: 'Context', focus: true, closeOnEscape: true })
+  const opened = await $.ui.open({ id: CONTEXT_PANE, title: 'Context', focus: true, closeOnEscape: true })
+  // not waited for: the pane is there already
+  void countContext($).catch(() => {})
+  return opened
 }
 
-// the footer's row on the desktop and mobile: sudo, the context chip, the prompt cache, the speed and the ⚙
+// the footer's row on the desktop and mobile: the prompt cache, the context chip, the ⚙ and sudo
 export async function drawDesktopFooter($: EngineInterface, e: RenderInput<'SessionMode'>, next: Next<'ui.render', RenderInput<'SessionMode'>>, open: () => Promise<unknown>) {
-  const s = await read($, speed)
   await read($, prefs)
   const profile = await profileOf($, 'app')
-  // first in the row, so on the desktop it stands left of the context figure
   const root = profile.sudo ? sudoFigure(await readSudo($)) : null
   const { Box, Button, Text } = $.ui.resolve(e)
   // other mods add their labels to modes beneath us; keep them
@@ -130,13 +157,13 @@ export async function drawDesktopFooter($: EngineInterface, e: RenderInput<'Sess
           {root.text}
         </Text>
       ) : null}
-      {ctx !== '' ? <Button key="context-figure" plain dimColor={ctxFigure(reading ?? {}).level === 'normal'} label={ctx} onPress={() => openContextPane($)} /> : null}
+      {/* the desktop puts the row's Buttons before its text, so the cache figure is one too, or it would stand last */}
       {warm ? (
-        <Text key="cache" color={warm.color} dimColor={warm.color === undefined}>
-          {warm.text}
-        </Text>
+        <Button key="cache" plain label={warm.text} {...(warm.color ? {} : { dimColor: true })} onPress={() => openContextPane($)}>
+          <Text color={warm.color} dimColor={warm.color === undefined}>{warm.text}</Text>
+        </Button>
       ) : null}
-      {live.isSpeedShown && profile.speed ? <Text dimColor={!s.isLive}>{speedLabel(s)}</Text> : null}
+      {ctx !== '' ? <Button key="context-figure" plain dimColor={ctxFigure(reading ?? {}).level === 'normal'} label={ctx} onPress={() => openContextPane($)} /> : null}
       {hasGear ? <Button key="settings" plain dimColor label={e.surface !== 'desktop' ? '⚙' : GEAR_TEXT} onPress={open} /> : null}
       {below}
     </Box>
@@ -162,7 +189,7 @@ export async function measured($: EngineInterface, e: { promptCache?: SessionPro
   await writeContext($, e.context).catch(() => {})
 }
 
-// the context pane: the session's tokens and each live agent's
+// the context pane: the session's tokens, what /context tells of them, and each live agent's
 export async function drawContextPane($: EngineInterface, e: RenderInput<'Pane'>, shade: () => Promise<'light' | 'dark'>) {
   // the first draw reads the list itself (a draw writes nothing): the tick keeps the atom from then on
   let rows = await read($, ctxAgents)
@@ -171,9 +198,21 @@ export async function drawContextPane($: EngineInterface, e: RenderInput<'Pane'>
     const list = await Promise.resolve().then(() => $.agent.list()).catch(() => null)
     if (list) rows = ctxAgentRows(list)
   }
-  return renderContextPane($, e, await read($, context), rows, await shade())
+  return renderContextPane($, e, {
+    reading: await read($, context),
+    rows,
+    breakdown: await read($, breakdown),
+    open: await read($, openLists),
+    shade: await shade(),
+    refresh: () => countContext($),
+    toggle: key => update($, openLists, held => (held.includes(key) ? held.filter(k => k !== key) : [...held, key])),
+  })
 }
 
-export function paneClosed(id: string) {
-  if (id === CONTEXT_PANE) desk.isCtxPaneOpen = false
+// called once the pane is gone: the write would have it drawn again, and a draw takes it for open
+export async function paneClosed($: EngineInterface, id: string) {
+  if (id !== CONTEXT_PANE) return
+  desk.isCtxPaneOpen = false
+  counting++
+  if ((await read($, breakdown)) !== null) await update($, breakdown, () => null)
 }

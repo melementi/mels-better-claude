@@ -11,6 +11,12 @@ const tuning = atom({ plugin: 'mels-better-clawd', key: 'tuning' } as const, nul
 
 // what the code outside a drawing goes by
 let live: Tuning = DEFAULT_TUNING
+// what a choice nobody made is: a mod may have defaults of its own
+let base: Tuning = DEFAULT_TUNING
+export function setDefaults(t: Tuning) {
+  base = t
+  live = t
+}
 export const tuned = (): Tuning => live
 
 // in a drawing: a change of a choice then draws it again
@@ -26,7 +32,7 @@ async function stored($: EngineInterface): Promise<unknown> {
 
 export async function loadTuning($: EngineInterface) {
   // the session's own first: a reload of the mod finds it there even when the store cannot keep it
-  const next = asTuning((await read($, tuning)) ?? (await stored($)))
+  const next = asTuning((await read($, tuning)) ?? (await stored($)), base)
   live = next
   await update($, tuning, () => next)
 }
@@ -43,7 +49,7 @@ export async function setTuning($: EngineInterface, c: Change) {
   await update($, tuning, () => now)
   // laid over what the store holds by now, so a choice made in another open session is not taken back
   const held = await stored($)
-  const next = held === undefined ? now : changed(asTuning(held), c)
+  const next = held === undefined ? now : changed(asTuning(held, base), c)
   await Promise.resolve()
     .then(() => $.store.set(TUNING, next))
     .catch(() => {})

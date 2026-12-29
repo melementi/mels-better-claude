@@ -60,11 +60,12 @@ const framed = (talk: string, prompt: string) => `<conversation>\n${talk}\n</con
 
 export type Reply = { isAnswered: true; text: string } | { isAnswered: false; reason: string }
 
-export async function ask($: EngineInterface, duty: Duty, prompt: string): Promise<Reply> {
+export async function ask($: EngineInterface, duty: Duty, prompt: string, signal?: AbortSignal): Promise<Reply> {
+  const cut = signal ? [{ signal }] as const : ([] as const)
   const t = tuned()
   const { model } = t.duties[duty]
   const talk = model === 'session' ? '' : await recentTalk($)
-  const r = talk === '' ? await $.model.fork({ prompt, ...effortOf(t, duty) }) : await $.model.complete({ model, prompt: framed(talk, prompt), maxTokens: roomFor(t, duty, 4096), timeoutMs: timeFor(t, duty, 90_000), ...effortOf(t, duty) })
+  const r = talk === '' ? await $.model.fork({ prompt, ...effortOf(t, duty) }, ...cut) : await $.model.complete({ model, prompt: framed(talk, prompt), maxTokens: roomFor(t, duty, 4096), timeoutMs: timeFor(t, duty, 90_000), ...effortOf(t, duty) }, ...cut)
   return r.isAnswered ? { isAnswered: true, text: r.text } : { isAnswered: false, reason: r.reason }
 }
 

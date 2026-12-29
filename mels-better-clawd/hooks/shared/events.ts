@@ -146,6 +146,7 @@ export async function startTurn($: EngineInterface, e: Input<'turn.start'>) {
   live.isTurnLive = true
   live.hasHeardTurn = true
   live.isHandedOver = false
+  live.isBoxUp = false
   live.turnSeq++
   // a fork still out is for the turn before: it must not keep this one from its card
   resetFork()
@@ -186,7 +187,7 @@ export async function endTurn($: EngineInterface, e: Input<'turn.complete'>) {
 // after the engine's end of the turn: a suggestion only for the main thread's own answer, and never for the turn end of
 // our own fork
 export async function afterTurn($: EngineInterface, e: Input<'turn.complete'>) {
-  if (e.agentId || e.reason !== 'answer' || !live.turnByPerson || forkInFlight()) return
+  if (e.agentId || e.reason !== 'answer' || !live.turnByPerson || live.isBoxUp || forkInFlight()) return
   const seq = live.turnSeq
   const wasHandedOver = live.isHandedOver
   const session = await $.session.id().catch(() => '')
@@ -467,6 +468,18 @@ export async function* watchStep($: EngineInterface, e: Input<'turn.step'>, send
     return result
   }
 
+  // without the figure the main loop's text is all that is read
+  if (!live.hasSpeed) {
+    const own = send()
+    const texts = new Map<number, string>()
+    for await (const c of own) {
+      if (c.kind === 'text') texts.set(c.index, (texts.get(c.index) ?? '') + c.text)
+      yield c
+    }
+    const result = await own.result
+    noted(texts, result)
+    return result
+  }
 
   // the main conversation's response, timed piece by piece for the footer's tokens per second; the footer is written
   // at most once a second, and only when what it reads changes

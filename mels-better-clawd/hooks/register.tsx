@@ -3,13 +3,15 @@ import type { EngineInterface, Register } from 'claude-code'
 import { NAME } from './name'
 import { agentsText, agentCommand, AGENT_PANE, renderAgentPane } from './shared/agent-pane'
 import { UPDATE_PLAN_TOOL, WRAP_UP_TOOL } from './shared/tasklist'
-import { recheckVoice, renderButtons, pressButton } from './shared/prompt-buttons'
-import { resetKnow, startWatch, watchTurn, KNOW_PANE, renderKnowPane, renderNote } from './desktop/should-know-card'
-import { SIDE_PANE, renderSide } from './shared/side-chat'
-import { readTuning } from './shared/tuned'
+import { resetKnow, settleKnow, startWatch, watchTurn, renderNote } from './desktop/should-know-card'
+import { SIDE_PANE } from './shared/side-chat'
+import { drawSidePanel, forgetClosed, sideClosed } from './desktop/side-panel'
+import { drawNextCard } from './desktop/next-card'
+import { clearBox, guardBox, restoreBox } from './desktop/native-box'
+import { readTuning, setDefaults } from './shared/tuned'
 import { moveIn } from './shared/move-in'
 import { profileOf, forgetStored } from './shared/view'
-import type { SettingsTab, Plan, Speed, Prefs } from '../types'
+import type { SettingsTab, Plan, Prefs } from '../types'
 import { live } from './shared/live'
 import { runs } from './shared/runner'
 import { AGENTS } from './shared/plan-model'
@@ -24,9 +26,10 @@ import { cardAbove, drawCardAlone } from './shared/above-prompt'
 import { registerCommands, toggleBars, foldStrips, toggleAutoClose, showSettings, askAside, clearBars } from './shared/commands'
 import { SETTINGS, openSettings, claudeSections, progressSections, shownTab } from './shared/settings-rows'
 import { startNotes, loadView, noteStep, foldNotes, drawToolUse, drawToolResult, drawToolGroup, drawUserMessage, drawAssistantMessage } from './shared/view-hooks'
+import { DESKTOP_TUNING, lowerSideChat } from './desktop/defaults'
 import { showBackdrop, appShade, drawBackdrop, holdTheme } from './desktop/view-hooks'
 import { pruneDesktop, drawDesktopBand } from './desktop/band'
-import { refreshContext, desktopSecond, measured, drawContextPane, paneClosed, CONTEXT_PANE, drawDesktopFooter } from './desktop/context-bar'
+import { refreshContext, desktopSecond, measured, drawContextPane, paneClosed, settleCount, CONTEXT_PANE, drawDesktopFooter } from './desktop/context-bar'
 import { drawDesktopSettings, appSections, backdropSections, desktopOnlyRows, hasLists } from './desktop/settings'
 import { appPage, backdropPage, claudePage, modelPage, progressPage } from './desktop/settings-cards'
 import { registerNotice, noticeStarted, renderNotice, runMelCli } from './desktop/notice'
@@ -36,7 +39,6 @@ const isOpen = atom({ plugin: 'mels-better-clawd', key: 'isOpen' } as const, tru
 const tick = atom({ plugin: 'mels-better-clawd', key: 'tick' } as const, 0)
 // the settings window's tab
 const settingsTab = atom({ plugin: 'mels-better-clawd', key: 'settingsTab' } as const, 'progress' as SettingsTab)
-const speed = atom({ plugin: 'mels-better-clawd', key: 'speed' } as const, { rate: null, isLive: false } as Speed)
 // the settings window's choices as the session holds them (null until the session starts)
 const prefs = atom({ plugin: 'mels-better-clawd', key: 'prefs' } as const, null as Prefs | null)
 // the main loop's model as last read ('' before a first read): the colour of the session's own bars (hooks/shared/models.ts)
@@ -92,6 +94,12 @@ export const register: Register = (on, options) => {
   live.tabs = [['progress', 'Progress'], ['models', 'Models'], ['app', 'Desktop'], ['claude', 'Claude Code']]
   live.plainStill = ', a still backdrop'
   live.nextModes = ['off', 'everywhere']
+  // the app has a send button and a microphone of its own
+  live.hasPromptButtons = false
+  // and no tokens-per-second figure
+  live.hasSpeed = false
+  live.sideDrawMs = 400
+  setDefaults(DESKTOP_TUNING)
 
   // the terminal is the other mod's: nothing is drawn there but the notice below
   on('ui.render', { component: 'ToolUse' }, ($, e, next) => (e.surface === 'terminal' ? next(e) : drawToolUse($, e, next, 'app')))
@@ -104,6 +112,7 @@ export const register: Register = (on, options) => {
     if (!live.isRunner) return next(e)
     if (!e.agentId) startNotes()
     await startTurn($, e)
+    if (!e.agentId) await clearBox($).catch(() => {})
     if (!e.agentId) await startWatch($, live.turnByPerson).catch(() => {})
     return next(e)
   })
@@ -176,11 +185,16 @@ export const register: Register = (on, options) => {
     // be drawn with them meanwhile
     resetNext()
     resetKnow()
+    // a reload in the middle of a turn finds the app's own next-step box again
+    await restoreBox($).catch(() => {})
+    await settleKnow($).catch(() => {})
+    await settleCount($).catch(() => {})
     // a mod under a new name brings its choices and what it learnt along
     // cut off half way it may have written some, so what was read of the store is dropped then as well
     if (await moveIn($, ['mels-better-claude', 'mel-progress']).catch(() => true)) forgetStored()
     await loadView($).catch(() => {})
     await startSession($)
+    await lowerSideChat($).catch(() => {})
     await showBackdrop($).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`, { to: 'debug' }))
     await loadChoices($)
     await resumeSession($)
@@ -207,6 +221,8 @@ export const register: Register = (on, options) => {
   on('session.end', async ($, e, next) => {
     if (!live.isRunner) return next(e)
     resetKnow()
+    forgetClosed()
+    await settleCount($).catch(() => {})
     await sessionEnded($, e)
     return next(e)
   })
@@ -228,7 +244,7 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: WRAP_UP_TOOL }, async ($, e, next) => {
     if (!live.isRunner) return next(e)
-    const ran = await next(e)
+    const ran = await guardBox($, e, () => next(e))
     await wrappedUp($, e, ran)
     await pruneHeld($)
     return ran
@@ -296,12 +312,10 @@ export const register: Register = (on, options) => {
     if (!live.isRunner) return next(e)
     return askAside($, e.args)
   })
-  on('ui.render', { component: 'Pane', requestId: SIDE_PANE }, ($, e, next) => (e.surface === 'terminal' ? next(e) : renderSide($, e)))
+  on('ui.render', { component: 'Pane', requestId: SIDE_PANE }, ($, e, next) => (e.surface === 'terminal' ? next(e) : drawSidePanel($, e)))
 
   // the agent's pane: follows its record while it works and after it ends
   on('ui.render', { component: 'Pane', requestId: AGENT_PANE }, async ($, e, next) => (e.surface === 'terminal' ? next(e) : renderAgentPane($, e, await read($, plans), await appShade($))))
-
-  on('ui.render', { component: 'Pane', requestId: KNOW_PANE }, ($, e, next) => (e.surface === 'terminal' ? next(e) : renderKnowPane($, e)))
 
   on('command.run', { command: 'progress-clear' }, async ($, e, next) => {
     if (!live.isRunner) return next(e)
@@ -317,51 +331,33 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: CONTEXT_PANE }, ($, e, next) => (e.surface === 'terminal' ? next(e) : drawContextPane($, e, () => appShade($))))
   on('ui.close', async ($, e, next) => {
     if (!live.isRunner) return next(e)
-    paneClosed(e.id)
-    return next(e)
+    const done = await next(e)
+    await paneClosed($, e.id)
+    // a reload of the mod closes it too, and keeps the chat
+    if (e.id === SIDE_PANE && e.origin?.kind !== 'unload') await sideClosed($)
+    return done
   })
 
-  // the footer reads how fast the model writes: bright while a response streams, dim with the last exact figure after it
+  // the footer's row: the prompt cache, the context figure, the ⚙ and sudo
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     return e.surface === 'terminal' ? next(e) : drawDesktopFooter($, e, next, () => openSettings($, e.surface === 'desktop' ? 18 : 16))
   })
 
   // the settings window: cards of rows, each a title and a line on what it does with its control at the right, in the
   // person's language where the words table has it. The desktop builds the window anew at every redraw, which an open
-  // list would not survive. The first tab is drawn once a second while a response streams (the footer's figure), so
-  // its controls are all Buttons over a picture (switchSvg, segSvg); the Models and Claude Code tabs are drawn again
-  // only at a choice, and have lists
+  // list would not survive. Every tab is drawn again only at a choice, so the Models and Claude Code tabs have lists
   on('ui.render', { component: 'Pane', requestId: SETTINGS }, async ($, e, next) => {
     if (e.surface === 'terminal') return next(e)
-    // the screen's profile may hide the speed figure whatever its own switch says
-    const isSpeedDrawn = (await profileOf($, 'app')).speed
     await read($, prefs)
     const t0 = await readTuning($)
     const tab = shownTab(await read($, settingsTab))
-    // the figure is on the first tab alone; the others need no redraw for it
-    const s = tab === 'progress' ? await read($, speed) : { rate: null, isLive: false }
     const page =
-      tab === 'progress' ? progressPage(progressSections($, t0, s, isSpeedDrawn, 'Desktop', e.surface === 'desktop' ? desktopOnlyRows($) : { footer: [], looks: [] }, () => showBackdrop($).catch(() => {})))
+      tab === 'progress' ? progressPage(progressSections($, t0, { rate: null, isLive: false }, false, 'Desktop', e.surface === 'desktop' ? desktopOnlyRows($) : { footer: [], looks: [] }, () => showBackdrop($).catch(() => {})))
       : tab === 'models' ? modelPage($, hasLists(e.surface) ? 'Same as this chat' : 'This chat', e.surface === 'desktop')
       : tab === 'claude' ? claudePage(await claudeSections($, (key, value) => claudeChanged($, key, value)))
       : tab === 'backdrop' ? backdropPage(await backdropSections($), () => update($, settingsTab, () => 'app' as const))
       : appPage(await appSections($))
     return drawDesktopSettings($, e, tab, page)
-  })
-
-  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    if (e.surface === 'terminal') return next(e)
-    // read, so the window's switch redraws the buttons at once
-    await read($, prefs)
-    if (!live.isPromptButtonsOn) return next(e)
-    await recheckVoice($)
-    return renderButtons($, e, e.props.maxColumns, live.isVoiceShown && (await readTuning($)).flags.voice) ?? next(e)
-  })
-
-  on('ui.message', async ($, e, next) => {
-    if (!live.isRunner) return next(e)
-    if (e.component === 'BesidePrompt' && live.isPromptButtonsOn) pressButton($, e.element)
-    return next(e)
   })
 
   // first, so outermost: the row stands above whatever else is drawn there
@@ -378,7 +374,7 @@ export const register: Register = (on, options) => {
     // with the agent rows off a bar has none to draw or fold
     const rowsOf = (p: Plan, now: number) => (profile.agents ? shownAgents(p, now, stripBudget(list.length)) : null)
     const isFoldable = (p: Plan, now: number) => profile.agents && canFold(p, now, stripBudget(list.length))
-    const card = await cardAbove($, e, () => renderNote($, e, live.isKnowOn), false)
+    const card = await cardAbove($, e, () => renderNote($, e, live.isKnowOn), false, e.surface === 'desktop' ? (held, columns, act) => drawNextCard($, e, held, columns, act) : undefined)
     if (list.length === 0 || !profile.bars || e.props.hasSurvey || !(await read($, isOpen))) {
       return drawCardAlone($, e, next, card)
     }

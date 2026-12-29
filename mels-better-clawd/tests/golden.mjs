@@ -28,9 +28,8 @@ if (isMainThread && !['record', 'check'].includes(mode)) {
   process.exit(2)
 }
 
-// the clock of the response meter, moved by the stream's waits alone
-let meterNow = 0
-performance.now = () => meterNow
+// a fixed clock
+performance.now = () => 0
 
 const KNOBS = ['THEME', 'MAC', 'SCOUT', 'BELOW', 'LANGUAGE', 'OPTIONS', 'COMMAND_RUN', 'CONFIG_DENY', 'PANE_WAIT']
 // an element is written as JSX or made by calling it (a hidden row's Box): Box is both here
@@ -341,18 +340,10 @@ async function lateMoves(E, c) {
   return [looks, E.timers.delays]
 }
 
-// the footer as its figures run low: a full context, a cache about to go cold, a slow response, the main screen
+// the footer as its figures run low: a full context, a cache about to go cold, the main screen
 async function footerLow(E, c) {
   await footer(E, c)
   const out = []
-  // drawn at every wait too, while the figure is bright
-  E.sleep = async ms => {
-    meterNow += ms
-    out.push(await footer(E, c))
-  }
-  // pieces close enough to be timed as writing, then a pause
-  const written = Array.from({ length: 6 }, () => [{ kind: 'text', text: 'x'.repeat(12) }, 600])
-  await E.stream([...written, [{ kind: 'thinking', text: 'hm' }, 1500], [{ kind: 'text', text: 'y'.repeat(30) }, 4000]], { outputTokens: 24 })
   for (const [percent, left] of [[86, 9 * 60_000], [97, 50_000], [99, 0]]) {
     await E.raw('session.measure', { context: { tokens: percent * 2000, window: 200_000, percent }, promptCache: { isWarm: left > 0, ttl: '1h', expiresAt: 1_000_000 + left }, changed: [] })
     out.push(await footer(E, c))
@@ -403,12 +394,10 @@ async function tongues(E, c) {
 
 // rows of the window that show only in some states
 async function settingsStates(E, c) {
-  E.$.command.list = async () => [{ name: 'voice' }]
   E.$.theme = { set: async () => {}, clear: async () => {} }
   E.tick(61_000)
-  await render(E, c, 'BesidePrompt', { maxColumns: c.cols })
   const out = [await settings(E, c, 'progress')]
-  // a speed figure the screen's profile hides
+  // the Clean preset picked
   await press(await settings(E, c, 'desktop'), 'app-preset-clean', c)
   out.push(await settings(E, c, 'progress'), await settings(E, c, 'terminal'))
   // a picture picked, then what the Desktop tab says of it
@@ -508,7 +497,7 @@ async function commands(E, c) {
   return [registered, E.replies]
 }
 
-// every toast: the card's buttons, the send and voice buttons, the window's, the side chat's and the note's
+// every toast: the card's buttons, the window's, the side chat's and the note's
 async function toasts(E, c) {
   let box = ''
   let isFilled = true
@@ -535,16 +524,6 @@ async function toasts(E, c) {
   E.$.model.fork = async () => ({ isAnswered: true, text: '', usage: {} })
   await onCard('next-more')
   E.$.model.fork = fork
-  // the buttons beside the prompt: a send that is dropped, a command there is none of, a voice that does not start
-  for (const [element, draft] of [['send', 'hello'], ['send', '/nothing here']]) {
-    box = draft
-    isFilled = true
-    await E.raw('ui.message', { component: 'BesidePrompt', element })
-    await flush()
-  }
-  globalThis.COMMAND_RUN = () => Promise.reject(new Error('no microphone'))
-  await E.raw('ui.message', { component: 'BesidePrompt', element: 'voice' })
-  await flush()
   await press(await settings(E, c, 'progress'), 'forget-now', c)
   globalThis.CONFIG_DENY = 'a policy holds this setting'
   await press(await settings(E, c, 'progress'), 'twinkle', c)
@@ -555,13 +534,13 @@ async function toasts(E, c) {
   await E.fireTimers()
   await flush()
   await press(await openPane(E, c), 'side-use', c)
-  // the note's page, asked about while the box holds words
+  // the note, asked about while the box holds words
   box = 'my own words'
   await noted(E)
   const desk = { ...c, surface: 'desktop' }
   E.$.model.fork = async () => ({ isAnswered: true, text: 'The job is still off.', usage: {} })
   await press(await band(E, desk), 'know-more', desk)
-  await press(await openPane(E, c), 'know-ask', c)
+  await press(await band(E, desk), 'know-ask', desk)
   return E.notices.map(n => n.text)
 }
 const answering = text => () => {
@@ -648,7 +627,6 @@ async function rowCases(E, c) {
 const AGENT_PANE = `${NAME}-agent`
 const CONTEXT_PANE = `${NAME}-context`
 const SIDE_PANE = `${NAME}-side`
-const KNOW_PANE = `${NAME}-know`
 // a picture behind the app, chosen before the session starts: `koi-pond` is made for a light window, the other for a dark one
 const behind = backdrop => ({ view: JSON.stringify({ terminal: { agents: true, speed: true, notes: true, notices: true }, backdrop }) })
 const tunedTo = flags => ({ tuning: JSON.stringify({ flags }) })
@@ -875,21 +853,51 @@ async function cardPlain(E, c) {
   return out
 }
 
-// the other kind of note, and its page: none open, being written, and not come through
+// the other kind of note, and its explanation: being written, not come through, in, and folded away
 async function knowStates(E, c) {
-  const out = [await paneNamed(E, c, KNOW_PANE)]
+  const out = []
   let give
   E.$.model.fork = async () => ({ isAnswered: true, usage: {}, text: 'tag: You should know\nnote: The test database is wiped on every run, so nothing you add by hand stays.' })
   await noted(E)
-  out.push(await band(E, c))
   const desk = { ...c, surface: 'desktop' }
+  const look = async () => out.push(await band(E, c))
+  const more = async () => press(await band(E, desk), 'know-more', desk)
+  await look()
   E.$.model.fork = () => new Promise(r => (give = r))
-  await press(await band(E, desk), 'know-more', desk)
-  out.push(await paneNamed(E, c, KNOW_PANE), await band(E, c))
-  give({ isAnswered: false, reason: 'refused' })
+  const asked = more()
   await flush()
-  out.push(await paneNamed(E, c, KNOW_PANE))
+  await look()
+  give({ isAnswered: false, reason: 'refused' })
+  await asked
+  await flush()
+  await look()
+  E.$.model.fork = async () => ({ isAnswered: true, usage: {}, text: '**The test database**\n\n- It is made anew on each run.' })
+  await more()
+  await flush()
+  await look()
+  await more()
+  await look()
   return out
+}
+
+// what the engine tells of the context by category
+const BREAKDOWN = {
+  categories: [
+    { id: 'system_prompt', name: 'System prompt', tokens: 4_100, color: 'promptBorder', isDeferred: false, kind: 'used' },
+    { id: 'mcp_tools', name: 'MCP tools', tokens: 12_300, color: 'permission', isDeferred: false, kind: 'used' },
+    { id: 'memory_files', name: 'Memory files', tokens: 5_200, color: 'claude', isDeferred: false, kind: 'used' },
+    { id: 'messages', name: 'Messages', tokens: 120_400, color: 'suggestion', isDeferred: false, kind: 'used' },
+    { id: 'mcp_tools_deferred', name: 'MCP tools (deferred)', tokens: 40_000, color: 'inactive', isDeferred: true, kind: 'deferred' },
+    { id: 'free_space', name: 'Free space', tokens: 58_000, color: 'promptBorder', isDeferred: false, kind: 'free' },
+  ],
+  totalTokens: 142_000, maxTokens: 200_000, rawMaxTokens: 200_000, autocompactSource: 'settings', percentage: 71, gridRows: [],
+  model: 'claude-opus-5-6', modelLabel: 'Opus 5.6', isAutoCompactEnabled: true, autoCompactThreshold: 180_000, apiUsage: null,
+  memoryFiles: [{ path: '~/.claude/CLAUDE.md', type: 'User', tokens: 4_000 }, { path: 'CLAUDE.md', type: 'Project', tokens: 1_200 }],
+  mcpTools: [{ name: 'create_issue', serverName: 'tracker', tokens: 900, isLoaded: true }, { name: 'search', serverName: 'tracker', tokens: 11_400, isLoaded: false }],
+  agents: [{ agentType: 'reviewer', source: 'user', tokens: 300 }],
+  skills: { totalSkills: 3, includedSkills: 2, tokens: 800, skillFrontmatter: [{ name: 'tidy', source: 'user', tokens: 500 }] },
+  slashCommands: { totalCommands: 12, includedCommands: 12, tokens: 700 },
+  messageBreakdown: { toolCallTokens: 20_000, toolResultTokens: 80_000, attachmentTokens: 400, assistantMessageTokens: 15_000, userMessageTokens: 5_000, redirectedContextTokens: 0, unattributedTokens: 0, toolCallsByType: [{ name: 'Read', callTokens: 2_000, resultTokens: 60_000 }], attachmentsByType: [{ name: 'file', tokens: 400 }] },
 }
 
 const HAS = mark => tree => [mark].flat().every(text => JSON.stringify(tree).includes(text))
@@ -924,22 +932,20 @@ const SCENES = [
   bandScene('twinkle-off', busy, 'Parser fixes', { globals: () => ({ OPTIONS: { twinkle: false } }), mark: { desktop: 'Parser fixes' } }),
   bandScene('switched-off', crowd, { desktop: 'more agent' }, { kept: { tuning: JSON.stringify({ rowCount: 3, flags: { modelColors: false, stepLine: false, agentsBar: false, sideChat: false, nextActions: false } }) } }),
   { name: 'commands', draw: commands, mark: ['No plan yet', 'Progress bars hidden.', 'Agent strips folded', 'Plan bars are off', 'Agent rows are off', 'Settings wait for room', 'Settings did not open', 'The side chat is off', 'Progress bars removed.'] },
-  { name: 'toasts', kept: { nextSteps: '"everywhere"' }, draw: toasts, mark: ['Copied', 'did not take the copy', 'holds a draft', 'Not sent', 'did not take it', 'No agent started', 'An agent is on it', 'No other ideas', 'Message not sent: no such command', 'Message not sent: a Stop', 'Voice did not start', 'forgotten', 'a policy holds', 'Send or clear'] },
+  { name: 'toasts', kept: { nextSteps: '"everywhere"' }, draw: toasts, mark: ['Copied', 'did not take the copy', 'holds a draft', 'Not sent', 'did not take it', 'No agent started', 'An agent is on it', 'No other ideas', 'forgotten', 'a policy holds', 'Send or clear'] },
   { name: 'row-cases', surfaces: APPS, widths: [84], draw: rowCases, mark: ['ToolGroup', 'host'] },
   { name: 'choices', draw: choices, mark: 'Custom: the choices below' },
   { name: 'late-moves', widths: BAND, draw: lateMoves, mark: { desktop: 'waiting for your answer' } },
-  { name: 'footer-low', surfaces: APPS, draw: footerLow, mark: 'tok/s' },
+  { name: 'footer-low', surfaces: APPS, draw: footerLow, mark: c => (c.surface === 'desktop' ? '200k' : null) },
   { name: 'sudo', draw: sudoStates, mark: 'sudo on, no timer' },
   { name: 'settings-tongues', widths: [30, 50, 84], globals: () => ({ OPTIONS: { doneBarSeconds: 45, minAnswerChars: 100 } }), draw: tongues, mark: '45' },
-  { name: 'settings-states', surfaces: APPS, draw: settingsStates, mark: 'Voice button' },
+  { name: 'settings-states', surfaces: APPS, draw: settingsStates, mark: 'Koi Pond' },
   { name: 'no-svg', surfaces: ['desktop'], draw: inCharacters, mark: '━' },
   { name: 'cards-over-bars', widths: BAND, kept: { nextSteps: '"everywhere"' }, draw: cardsOverBars, mark: { desktop: 'still off' } },
   { name: 'main-screen', widths: BAND, play: busy, draw: (E, c) => band(E, c, false), mark: { desktop: null } },
-  { name: 'footer', surfaces: APPS, play: busy, mark: { desktop: 'tok/s' }, draw: async (E, c) => {
+  { name: 'footer', surfaces: APPS, play: busy, mark: c => (c.surface === 'desktop' ? '142k' : '⚙'), draw: async (E, c) => {
     // the first draw says which figures this screen shows, so the measure that follows fills them
     await footer(E, c)
-    E.sleep = async ms => void (meterNow += ms)
-    await E.stream([[{ kind: 'text', text: 'x'.repeat(400) }, 0], [{ kind: 'text', text: 'y'.repeat(400) }, 2000]], { outputTokens: 210 })
     const before = await footer(E, c)
     await E.raw('session.measure', { context: { tokens: 142_000, window: 200_000, percent: 71 }, promptCache: { isWarm: true, ttl: '1h', expiresAt: 1_000_000 + 3_000_000 }, changed: [] })
     const after = await footer(E, c)
@@ -986,12 +992,11 @@ const SCENES = [
     await noted(E)
     return band(E, c)
   } },
-  { name: 'know-pane', mark: 'still off', draw: async (E, c) => {
+  { name: 'know-more', surfaces: APPS, widths: BAND, mark: 'Show less', draw: async (E, c) => {
     await noted(E)
-    // pressed on the desktop's note, the pane then drawn on the surface of the scene
-    const desk = { ...c, surface: 'desktop' }
-    await press(await band(E, desk), 'know-more', desk)
-    return openPane(E, c)
+    await press(await band(E, c), 'know-more', c)
+    await flush()
+    return band(E, c)
   } },
   { name: 'context-pane', mark: '142k', draw: async (E, c) => {
     E.$.session.usage = async () => ({ context: { tokens: 142_000, window: 200_000, percent: 71 } })
@@ -1002,10 +1007,16 @@ const SCENES = [
     await wait(E, 2)
     return openPane(E, c)
   } },
-  { name: 'buttons', mark: 'voice', draw: async (E, c) => {
-    E.$.command.list = async () => [{ name: 'voice' }]
-    E.tick(61_000)
-    return render(E, c, 'BesidePrompt', { maxColumns: c.cols })
+  // the same with what /context tells: the estimate, then the exact counts with two lists open
+  { name: 'context-full', surfaces: ['desktop'], mark: ['MCP tools', 'CLAUDE.md', 'Counted as /context'], draw: async (E, c) => {
+    E.$.session.usage = async args => ({ context: { tokens: 142_000, window: 200_000, percent: 71, ...(args?.breakdown ? { breakdown: BREAKDOWN } : {}) } })
+    await E.raw('session.measure', { context: { tokens: 142_000, window: 200_000, percent: 71 }, changed: [] })
+    await footer(E, c)
+    await press(await footer(E, c), 'context-figure', c)
+    await flush()
+    await press(await openPane(E, c), 'ctx-list-mcp', c)
+    await press(await openPane(E, c), 'ctx-list-memory', c)
+    return openPane(E, c)
   } },
   // what the display profiles hide in the conversation: everything shown, then the clean preset
   { name: 'rows', surfaces: APPS, mark: 'host', draw: async (E, c) => {
@@ -1043,11 +1054,11 @@ const SCENES = [
   { name: 'shade-night', surfaces: APPS, widths: [84], plains: [false], kept: behind('koi-pond-night'), draw: shaded, mark: ['fix: parser', 'Agents · context in use', 'opus 5.6'] },
   { name: 'shade-day', surfaces: APPS, widths: [84], plains: [false], kept: behind('koi-pond'), draw: shaded, mark: ['fix: parser', 'Agents · context in use', 'opus 5.6'] },
   { name: 'agent-states', widths: [84], plains: [false], draw: agentStates, mark: ['Press an agent row', 'No local detail', 'earlier', 'Now: Reading the parser', 'Tasks · 1/3', '✗ ', '● ', '1 step', 'cache ', 'Answer', 'failed', 'Messages', '→ ', '← ', 'idle', 'waiting for a message'] },
-  { name: 'side-states', widths: [84], themes: ['dark'], plains: [false], draw: sideStates, mark: ['Ask about this conversation', 'half typed', 'Thinking…', 'Stopped', 'side-stop', 'side-use', 'point 30', 'No answer came', 'could not be asked', 'no line at all', 'Half of it', 'Question 22?'] },
+  { name: 'side-states', widths: [84], themes: ['dark'], plains: [false], draw: sideStates, mark: ['Ask on the side', 'half typed', 'Thinking…', 'Stopped', 'side-stop', 'side-use', 'point 30', 'No answer came', 'could not be asked', 'no line at all', 'Half of it', 'Question 22?'] },
   { name: 'card-states', surfaces: APPS, widths: [50, 84], themes: ['dark'], plains: [false], kept: { nextSteps: '"everywhere"' }, draw: cardStates, mark: ['Recommended', '⌃', 'Thinking…', 'Other ideas', 'Commit the change'] },
-  { name: 'card-no-actions', surfaces: APPS, widths: [50, 84], themes: ['dark'], plains: [false], kept: { nextSteps: '"everywhere"', ...tunedTo({ nextActions: false }) }, draw: cardPlain, mark: 'dismiss' },
+  { name: 'card-no-actions', surfaces: APPS, widths: [50, 84], themes: ['dark'], plains: [false], kept: { nextSteps: '"everywhere"', ...tunedTo({ nextActions: false }) }, draw: cardPlain, mark: 'ismiss' },
   { name: 'card-no-side', widths: [50, 84], themes: ['dark'], plains: [false], kept: { nextSteps: '"everywhere"', ...tunedTo({ sideChat: false }) }, draw: cardPlain, mark: ['Send', 'Give to an agent'] },
-  { name: 'know-states', surfaces: APPS, widths: [84], plains: [false], draw: knowStates, mark: ['No note is open', 'Writing the explanation', 'did not come through', 'Ask in chat', 'You should know', 'Ask in side chat'] },
+  { name: 'know-states', surfaces: APPS, widths: [84], plains: [false], draw: knowStates, mark: ['Explaining…', 'did not come through', 'made anew', 'Show less', 'Ask in chat', 'You should know', 'Ask in side chat'] },
   { name: 'know-no-side', surfaces: ['desktop', 'mobile'], widths: [84], themes: ['dark'], plains: [false], kept: tunedTo({ sideChat: false }), mark: 'Knew this', draw: async (E, c) => {
     await noted(E)
     return band(E, c)
@@ -1078,7 +1089,6 @@ const json = tree =>
 async function variant(scene, c) {
   for (const k of KNOBS) delete globalThis[k]
   Object.assign(globalThis, { THEME: c.theme, MAC: false, SCOUT: scout }, scene.globals?.(c))
-  meterNow = 0
   const E = await boot(`./.golden/${BUNDLE}`, new Map(Object.entries(scene.kept ?? {})))
   E.$.session.surfaces = async () => [c.surface]
   const resolve = E.$.ui.resolve

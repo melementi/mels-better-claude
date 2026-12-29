@@ -61,11 +61,10 @@ const obj = (v: unknown) => (v !== null && typeof v === 'object' ? v : {}) as Re
 const oneOf = <T>(list: readonly T[], v: unknown, or: T): T => (list.includes(v as T) ? (v as T) : or)
 
 // a stored value of any age or shape: a missing or odd field takes its default
-export function asTuning(value: unknown): Tuning {
+export function asTuning(value: unknown, d: Tuning = DEFAULT_TUNING): Tuning {
   const held = obj(value)
   const duties = obj(held.duties)
   const flags = obj(held.flags)
-  const d = DEFAULT_TUNING
   return {
     duties: Object.fromEntries(DUTIES.map(k => {
       const x = obj(duties[k])
