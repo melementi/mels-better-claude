@@ -123,33 +123,36 @@ async function openContextPane($: EngineInterface) {
   return opened
 }
 
-// sudo on the desktop. The app cuts the footer's row at 24 digits' width whatever the window's, which the cache, the
-// context and the ⚙ fill, so there sudo stands in the mod's status line: just left of them, with room of its own. It has
-// no colours, so a grant that never ends by itself wears a sign. The app writes the mod's name before the text, so it is
-// kept short: minutes alone, the last one until the end, and nothing at all while sudo is off
+// sudo on the desktop, first in the footer's row. The app cuts that row at 24 digits' width whatever the window's, so sudo
+// is kept short: minutes alone, the last one until the end, and nothing at all while it is off; and the context figure
+// gives up its limit while sudo shows. The mod's status line has the room, but there the app writes the mod's name first
 export function sudoShort(s: SudoState | null): string | undefined {
   if (s === null || s.kind === 'off') return undefined
-  if (s.kind === 'standing') return `⚠\uFE0E ${sudoFigure(s)?.text}`
+  if (s.kind === 'standing') return '⚠\uFE0E sudo on'
   const part = (unit: string) => Number(new RegExp(`(\\d+)${unit}`).exec(s.left)?.[1] ?? 0)
   return `sudo ${Math.max(1, part('h') * 60 + part('m'))}m`
 }
-// null: nothing said yet, so the first text goes out whatever it is and takes the place of one left by a reload
-// a session begins with no status line, so the text belongs to the session it was said in
-let sudoSaid: { text: string | undefined; session: string } | null = null
-async function saySudo($: EngineInterface) {
-  const text = (await profileOf($, 'app')).sudo ? sudoShort(await readSudo($)) : undefined
-  const session = await $.session.id().catch(() => '')
-  if (sudoSaid !== null && text === sudoSaid.text && session === sudoSaid.session) return
-  sudoSaid = { text, session }
-  $.ui.status(text)
+
+// an earlier version said sudo in the status line, and its words outlive a reload of the mod
+let isStatusCleared = false
+function clearStatus($: EngineInterface) {
+  if (isStatusCleared) return
+  isStatusCleared = true
+  try {
+    $.ui.status(undefined)
+  } catch {
+    // the row is drawn all the same
+  }
 }
 
-// the footer's row on the desktop and mobile: the prompt cache, the context chip and the ⚙; on mobile sudo too
+// the footer's row on the desktop and mobile: sudo, the prompt cache, the context chip and the ⚙
 export async function drawDesktopFooter($: EngineInterface, e: RenderInput<'SessionMode'>, next: Next<'ui.render', RenderInput<'SessionMode'>>, open: () => Promise<unknown>) {
   await read($, prefs)
   const profile = await profileOf($, 'app')
   if (e.surface === 'desktop') desk.isFooterDrawn = true
   const root = profile.sudo && e.surface !== 'desktop' ? sudoFigure(await readSudo($)) : null
+  const granted = profile.sudo && e.surface === 'desktop' ? await readSudo($) : null
+  const short = sudoShort(granted)
   const { Box, Button, Text } = $.ui.resolve(e)
   // other mods add their labels to modes beneath us; keep them
   const below = await next(e)
@@ -162,7 +165,7 @@ export async function drawDesktopFooter($: EngineInterface, e: RenderInput<'Sess
     desk.isCtxDrawn = isCtxHere
   }
   const reading = isCtxHere ? await read($, context) : null
-  const ctx = isCtxHere ? ctxChip(reading ?? {}) : ''
+  const ctx = isCtxHere ? ctxChip(reading ?? {}, short !== undefined) : ''
   // the prompt cache, the desktop's alone too: the terminal has it in its status line
   const isCacheHere = e.surface === 'desktop' && (await readTuning($)).flags.cache
   if (e.surface === 'desktop') {
@@ -179,7 +182,12 @@ export async function drawDesktopFooter($: EngineInterface, e: RenderInput<'Sess
           {root.text}
         </Text>
       ) : null}
-      {/* the desktop puts the row's Buttons before its text, so the cache figure is one too, or it would stand last */}
+      {/* the desktop puts the row's Buttons before its text, so sudo and the cache figure are ones too, or they would stand last */}
+      {short !== undefined ? (
+        <Button key="sudo" plain label={short} onPress={open}>
+          <Text color={granted?.kind === 'standing' ? 'error' : 'warning'}>{short}</Text>
+        </Button>
+      ) : null}
       {warm ? (
         <Button key="cache" plain label={warm.text} {...(warm.color ? {} : { dimColor: true })} onPress={() => openContextPane($)}>
           <Text color={warm.color} dimColor={warm.color === undefined}>{warm.text}</Text>
@@ -201,7 +209,7 @@ export async function desktopSecond($: EngineInterface) {
     await refreshContext($).catch(() => {})
   }
   if (desk.isCacheDrawn) await syncCache($, at).catch(() => {})
-  if (desk.isFooterDrawn) await saySudo($).catch(() => {})
+  if (desk.isFooterDrawn) clearStatus($)
 }
 
 // the engine measured the session after a turn: its context reading is the latest (a plain read on the tick catches the long turns)

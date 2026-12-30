@@ -337,7 +337,7 @@ export const register: Register = (on, options) => {
     return done
   })
 
-  // the footer's row: the prompt cache, the context figure, the ⚙ and, on mobile, sudo
+  // the footer's row: sudo, the prompt cache, the context figure and the ⚙
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     return e.surface === 'terminal' ? next(e) : drawDesktopFooter($, e, next, () => openSettings($, e.surface === 'desktop' ? 18 : 16))
   })

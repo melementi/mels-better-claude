@@ -9,7 +9,7 @@ export const desk = {
   // whether a desktop draws the context figure, and the prompt cache's
   isCtxDrawn: false,
   isCacheDrawn: false,
-  // a desktop has drawn the footer, so sudo goes to the status line beside it
+  // a desktop has drawn the footer
   isFooterDrawn: false,
   // the prompt cache as the engine last told it
   cacheRead: undefined as SessionPromptCache | undefined,

@@ -62,12 +62,12 @@ export function ctxMainLine(r: CtxReading): string {
 }
 
 // the desktop footer's one chip: the tokens in use against what full means. A Button's label has no colour of its own, so
-// a mark says how full it is: none, ▲ from 70 %, ⚠ from 90 %; '' while the tokens are unknown
+// a mark says how full it is: none, ▲ from 70 %, ⚠ from 90 %; '' while the tokens are unknown. isShort: without the limit
 const CTX_MARK: Record<CtxLevel, string> = { normal: '', amber: '▲ ', red: '⚠\uFE0E ' }
-export function ctxChip(r: CtxReading): string {
+export function ctxChip(r: CtxReading, isShort = false): string {
   const f = ctxFigure(r)
   if (f.text === '') return ''
-  return f.hasBar ? `${CTX_MARK[f.level]}${f.text} / ${formatTokens(ctxMax(r))}` : f.text
+  return f.hasBar ? `${CTX_MARK[f.level]}${f.text}${isShort ? '' : ` / ${formatTokens(ctxMax(r))}`}` : f.text
 }
 
 // ---------- what /context shows ----------

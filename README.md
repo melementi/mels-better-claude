@@ -349,7 +349,7 @@ For a computer that gives out passwordless sudo for a time, as a file in `/etc/s
 { "sudo": { "grant": "/etc/sudoers.d/example-grant", "timer": "example-grant.timer" } }
 ```
 
-(`~/.claude/mels-better-claude.json` and `~/.claude/mel-progress.json`, its old names, are still read, in that order.) The footer then says `sudo off` (dim), `sudo 1h 24m` (amber, the time left; seconds in the last minute) or `sudo on, no timer` (red: a grant that will not end by itself); the desktop app shows only `sudo 84m`, in minutes, while sudo is granted and nothing while it is off. It stands in the mod's status line, left of the footer's figures, where the app puts the mod's name before it and gives it no colour (a grant with no timer has a ⚠). It looks every 5 s at the file's presence and reads the timer with `systemctl list-timers`; it never runs sudo and cannot grant, extend or revoke. The Sudo status switch in the Desktop tab hides it.
+(`~/.claude/mels-better-claude.json` and `~/.claude/mel-progress.json`, its old names, are still read, in that order.) The footer then says `sudo off` (dim), `sudo 1h 24m` (amber, the time left; seconds in the last minute) or `sudo on, no timer` (red: a grant that will not end by itself); the desktop app shows `sudo 84m` first in the footer, in minutes alone, or `⚠ sudo on` for a grant with no timer, and nothing while sudo is off. The app gives that row a fixed width, so the context figure drops its limit (`237k` in place of `237k / 600k`) while sudo shows. It looks every 5 s at the file's presence and reads the timer with `systemctl list-timers`; it never runs sudo and cannot grant, extend or revoke. The Sudo status switch in the Desktop tab hides it.
 
 ## Coming from mels-better-claude or mel-progress
 
