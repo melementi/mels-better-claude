@@ -2,6 +2,8 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
+import { sudoShort } from '../hooks/desktop/context-bar'
+
 const NOW = 1_000_000_000
 let clock: ReturnType<typeof mock.clock>
 let grant: number | null = null
@@ -55,14 +57,14 @@ test('desktop: sudo stands in the status line, said once per change, and not in 
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(await footer($)).not.toContain('sudo')
   await clock.advance(6000)
-  expect(said.at(-1)).toBe('sudo off')
+  expect(said.filter(Boolean)).toEqual([])
   const count = said.length
   await clock.advance(10_000)
   expect(said.length).toBe(count)
   grant = NOW + 6000
   end = NOW + 16_000 + 84 * 60_000
   await clock.advance(6000)
-  expect(said.at(-1)).toMatch(/^sudo 1h 2\dm$/)
+  expect(said.at(-1)).toMatch(/^sudo 8\dm$/)
   expect(await footer($)).not.toContain('sudo')
 })
 
@@ -83,13 +85,32 @@ test('desktop: a computer without the file says nothing', async ($, on) => {
   expect(said.filter(Boolean)).toEqual([])
 })
 
+test('desktop: minutes alone, the last one until the end, and nothing once it is over', async ($, on) => {
+  expect(sudoShort({ kind: 'on', left: '1h 24m' })).toBe('sudo 84m')
+  expect(sudoShort({ kind: 'on', left: '2h 00m' })).toBe('sudo 120m')
+  expect(sudoShort({ kind: 'on', left: '29m' })).toBe('sudo 29m')
+  expect(sudoShort({ kind: 'on', left: '45s' })).toBe('sudo 1m')
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await footer($)
+  grant = NOW
+  end = NOW + 30 * 60_000
+  await clock.advance(6000)
+  expect(said.at(-1)).toBe('sudo 29m')
+  grant = null
+  await clock.advance(6000)
+  expect(said.at(-1)).toBe(undefined)
+})
+
 test('desktop: another session in the same window (/clear) is told again, though the text is the same', async ($, on) => {
   engine(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await footer($)
+  grant = NOW
+  end = NOW + 30 * 60_000 + 30_000
   await clock.advance(6000)
   const count = said.length
   session = 's2'
   await clock.advance(6000)
-  expect(said.slice(count)).toEqual(['sudo off'])
+  expect(said.slice(count)).toEqual(['sudo 30m'])
 })

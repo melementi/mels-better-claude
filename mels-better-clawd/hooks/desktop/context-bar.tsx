@@ -11,7 +11,7 @@ import { live } from '../shared/live'
 import { GEAR_TEXT } from './controls'
 import { profileOf } from '../shared/view'
 import { desk } from './live'
-import type { Prefs, CacheFigure, CtxBreakdown } from '../../types'
+import type { Prefs, CacheFigure, CtxBreakdown, SudoState } from '../../types'
 
 // The footer's row on the desktop, and what it reads for it: the context figure and the prompt cache.
 
@@ -125,13 +125,19 @@ async function openContextPane($: EngineInterface) {
 
 // sudo on the desktop. The app cuts the footer's row at 24 digits' width whatever the window's, which the cache, the
 // context and the ⚙ fill, so there sudo stands in the mod's status line: just left of them, with room of its own. It has
-// no colours, so a grant that never ends by itself wears a sign
+// no colours, so a grant that never ends by itself wears a sign. The app writes the mod's name before the text, so it is
+// kept short: minutes alone, the last one until the end, and nothing at all while sudo is off
+export function sudoShort(s: SudoState | null): string | undefined {
+  if (s === null || s.kind === 'off') return undefined
+  if (s.kind === 'standing') return `⚠\uFE0E ${sudoFigure(s)?.text}`
+  const part = (unit: string) => Number(new RegExp(`(\\d+)${unit}`).exec(s.left)?.[1] ?? 0)
+  return `sudo ${Math.max(1, part('h') * 60 + part('m'))}m`
+}
 // null: nothing said yet, so the first text goes out whatever it is and takes the place of one left by a reload
 // a session begins with no status line, so the text belongs to the session it was said in
 let sudoSaid: { text: string | undefined; session: string } | null = null
 async function saySudo($: EngineInterface) {
-  const root = (await profileOf($, 'app')).sudo ? sudoFigure(await readSudo($)) : null
-  const text = root ? `${root.color === 'error' ? '⚠\uFE0E ' : ''}${root.text}` : undefined
+  const text = (await profileOf($, 'app')).sudo ? sudoShort(await readSudo($)) : undefined
   const session = await $.session.id().catch(() => '')
   if (sudoSaid !== null && text === sudoSaid.text && session === sudoSaid.session) return
   sudoSaid = { text, session }
