@@ -55,6 +55,7 @@ export function deal(sections: readonly Section[], places: readonly Place[]): Ca
     // said once, on the row the others stand under
     if (!isRowOn(r) && all.some(x => NEEDS[x.key] === r.key)) return { ...r, note: 'Turn it on to use the dim settings below' }
     if (r.key === 'twinkle' && byKey.get('flag-plain')?.isOn) return { ...r, note: 'Waits while Performance mode is on' }
+    if (r.isLive === false && r.waits && !NEEDS[r.key]) return { ...r, about: r.waits }
     return r
   }
   const placed = new Set(places.flatMap(p => p.rows))
@@ -71,7 +72,7 @@ export const progressPage = (sections: readonly Section[]): Page => ({
     { key: 'finished', title: 'Finished bars', rows: [AUTOCLOSE, 'stays'] },
     { key: 'sounds', title: 'Chimes', rows: [SOUNDS, 'flag-chimeAsk', 'flag-chimeDone'] },
     { key: 'times', title: 'Time estimates', rows: [TIME_GUESS, 'flag-learn', 'forget'] },
-    { key: 'next', title: 'Suggestions after an answer', rows: [NEXT_STEPS, 'count', 'flag-nextActions', 'flag-nextGhost', 'chars', 'skills'] },
+    { key: 'next', title: 'Suggestions after an answer', rows: [NEXT_STEPS, 'count', 'flag-nextGhost', 'flag-nextActions', 'skills', 'chars'] },
     { key: 'side', title: 'Side chat and notes', rows: ['flag-sideChat', SHOULD_KNOW] },
   ]),
 })
@@ -173,4 +174,4 @@ export function modelPage($: EngineInterface, same: string, hasNotes: boolean): 
 }
 
 // the same without cards, for a surface that draws in characters
-export const plainSections = (page: Page): Section[] => page.cards.map(c => ({ head: c.title, rows: [...(c.pair ?? []), ...c.rows] }))
+export const plainSections = (page: Page): Section[] => page.cards.map(c => ({ head: c.title, ...(c.about ? { about: c.about } : {}), rows: [...(c.pair ?? []), ...c.rows] }))

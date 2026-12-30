@@ -52,9 +52,20 @@ test('a wide window names its tabs in full and shows every cell of a row', async
   expect(all.filter(([k]) => k!.startsWith('model-')).map(([k]) => k)).toEqual(MODELS.map(m => `model-${m}`))
 })
 
-test('a narrow window shortens the tabs and shows the picked cell alone, a press going on to the next', async ($, on) => {
+test('a window with less room shortens the longest tab first, then every one', async ($, on) => {
+  const labels = async (cols: number) => {
+    const ui = await draw($, on, cols)
+    const all = (await buttons(ui)).filter(([k]) => k!.startsWith('tab-')).map(([, label]) => label)
+    await ui.unmount()
+    return all
+  }
+  expect(await labels(39)).toEqual(TABS.map(([, label]) => label))
+  expect(await labels(34)).toEqual(['Progress', 'Models', 'Desktop', 'Claude'])
+})
+
+test('a narrow window shows the picked cell alone, a press going on to the next', async ($, on) => {
   picked = 'opus'
-  const ui = await draw($, on, 39)
+  const ui = await draw($, on, 30)
   const all = await buttons(ui)
   expect(all.filter(([k]) => k!.startsWith('tab-'))).toEqual(TABS.map(([id, label]) => [`tab-${id}`, SHORT_TABS[id] ?? label]))
   expect(all.filter(([k]) => !k!.startsWith('tab-'))).toEqual([['cells-model-next', 'opus model ›']])

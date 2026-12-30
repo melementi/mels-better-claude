@@ -26,21 +26,26 @@ export type SettingRow = {
   press?: () => Promise<unknown>
   cells?: SegCell[]
   isLive?: boolean
+  // the row belongs to the one above it: drawn in from the edge
+  isUnder?: boolean
+  // said in place of the line while `isLive` is false, where the row above does not make it plain
+  waits?: string
   extra?: number
-  // a control too wide to stand beside its title: it goes under the words
+  // a control too wide to share its row with a line of words: the line goes under both
   isWide?: boolean
   // every value of a control whose cells show only the one held, and the row's line beside them, for a screen with lists
   choices?: { about: string; cells: SegCell[] }
 }
 // a segmented control's cell: its key, its label, whether it is the picked one, what a press does
 export type SegCell = { key: string; label: string; isPicked: boolean; pick: () => Promise<unknown> }
-export type Section = { head: string; rows: SettingRow[] }
+// `about`: a line under the head
+export type Section = { head: string; about?: string; rows: SettingRow[] }
 
 // the tab to draw for the one held: a tab this window has not got (held from before the split) draws the first. The
 // backdrop list is a page of the Desktop tab
 export const shownTab = (tab: SettingsTab): SettingsTab => (live.tabs.some(([id]) => id === (tab === 'backdrop' ? 'app' : tab)) ? tab : 'progress')
 // the words of a pane without room for the tabs in full
-export const SHORT_TABS: Record<string, string> = { progress: 'Bars', models: 'AI', terminal: 'CLI', app: 'App', claude: 'Claude' }
+export const SHORT_TABS: Record<string, string> = { progress: 'Bars', models: 'AI', terminal: 'CLI', replies: 'Replies', app: 'App', claude: 'Claude' }
 
 const plans = atom({ plugin: 'mels-better-clawd', key: 'plans' } as const, [])
 
@@ -55,8 +60,6 @@ export async function openSettings($: EngineInterface, rows: 16 | 18) {
   if (await readWords($, await Promise.resolve().then(() => $.config.list()).catch(() => []))) await holdChoices($)
   return $.ui.open({ id: SETTINGS, title: 'Progress', focus: true, closeOnEscape: true, rows })
 }
-
-// the finer choices (tuning.ts). English, as the words table has no terms for them
 
 // the finer choices (tuning.ts). English, as the words table has no terms for them
 async function setFlag($: EngineInterface, flag: Flag, isOn: boolean, redraw?: () => Promise<unknown>) {
@@ -76,7 +79,11 @@ const EFFORT_NAME: Record<string, string> = { auto: 'Auto', xhigh: 'X-high' }
 
 // Claude Code's own display settings the window offers, by their /config key. Nothing on permissions, models or updates:
 // those stay in /config
-const CLAUDE_ROWS = ['theme', 'outputStyle', 'timeFormat', 'reduceMotion', 'promptSuggestionEnabled', 'recap', 'progressBar', 'prStatus', 'autoScroll', 'copyOnSelect', 'autoCompact', 'notifChannel', 'inputNeededNotifEnabled', 'agentPushNotifEnabled']
+const CLAUDE_ROWS: [head: string, keys: string[]][] = [
+  ['Look', ['theme', 'outputStyle', 'timeFormat', 'reduceMotion', 'progressBar', 'prStatus']],
+  ['Conversation', ['promptSuggestionEnabled', 'recap', 'autoScroll', 'copyOnSelect', 'autoCompact']],
+  ['Notifications', ['notifChannel', 'inputNeededNotifEnabled', 'agentPushNotifEnabled']],
+]
 
 // `changed` hears of a value the engine took: our own config.set hook does not hear our own call
 async function setClaude($: EngineInterface, key: string, value: boolean | string, changed: (key: string, value: boolean | string) => Promise<unknown>) {
@@ -88,11 +95,11 @@ async function setClaude($: EngineInterface, key: string, value: boolean | strin
   await holdChoices($)
 }
 
-export async function claudeSections($: EngineInterface, changed: (key: string, value: boolean | string) => Promise<unknown>): Promise<{ head: string; rows: SettingRow[] }[]> {
+export async function claudeSections($: EngineInterface, changed: (key: string, value: boolean | string) => Promise<unknown>): Promise<Section[]> {
   const all = await Promise.resolve()
     .then(() => $.config.list())
     .catch(() => [])
-  const rows = CLAUDE_ROWS.flatMap((key): SettingRow[] => {
+  const rowOf = (key: string): SettingRow[] => {
     const row = all.find(x => x.key === key && !x.isLocked)
     if (!row) return []
     const about = row.description ?? ''
@@ -102,34 +109,38 @@ export async function claudeSections($: EngineInterface, changed: (key: string, 
     // a press moves to the next value: a list of eight has no room as cells
     const after = options[(options.indexOf(String(row.value)) + 1) % options.length] ?? ''
     return [{ key: `claude-${key}`, title: row.label, about: about || `Press for ${after}`, cells: [{ key: `claude-${key}-next`, label: String(row.value), isPicked: true, pick: () => setClaude($, key, after, changed) }], extra: 1.15, choices: { about, cells: [...new Set([...options, String(row.value)])].map(o => ({ key: `claude-${key}-${o}`, label: o, isPicked: o === String(row.value), pick: () => setClaude($, key, o, changed) })) } }]
-  })
-  return [{ head: 'Claude Code, on every screen of this computer', rows }]
+  }
+  const sections = CLAUDE_ROWS.map(([head, keys]): Section => ({ head, rows: keys.flatMap(rowOf) })).filter(s => s.rows.length > 0)
+  const [first, ...rest] = sections
+  return first ? [{ ...first, about: "Claude Code's own settings, for this computer" }, ...rest] : [{ head: 'Claude Code', about: 'This version offers none of its settings here', rows: [] }]
 }
 
-const DUTY_HEAD: Record<Duty, [string, string]> = {
-  looks: ['Bar titles and time estimates', 'Many small requests with titles and times, never the conversation. Haiku at low effort is meant for this'],
-  next: ['Next steps', 'Session reads the conversation from the prompt cache. Another model gets the latest of it as text'],
-  know: ['You should know', 'The second look at a long task, and its Learn more'],
-  chat: ['Side chat', 'Answers in the side pane'],
-  agent: ['Agents from Next steps', 'The agent that Give to an agent starts. It takes a model alone'],
+// the head, its line, and what is said while the feature is off
+const DUTY_HEAD: Record<Duty, [string, string, string]> = {
+  looks: ['Bar titles and time estimates', 'Many small requests: Haiku at low effort suits them', 'Off: turn on Haiku titles and times in the Progress tab'],
+  next: ['Next steps', 'Session with Auto reads the prompt cache. Another model gets only the latest messages', 'Off: turn on Next steps in the Replies tab'],
+  know: ['You should know', 'The second look at a long task, and its Learn more', 'Off: turn on You should know in the Progress tab'],
+  chat: ['Side chat', 'Answers /side. Session with Auto reads the prompt cache', 'Off: turn on Side chat in the Replies tab'],
+  agent: ['Agents from Next steps', 'Do a suggested task in the background', 'Off: turn on Next steps and its buttons in the Replies tab'],
 }
 // the model and the effort of every request the mod makes
-export function modelSections($: EngineInterface, duties: readonly Duty[] = DUTIES): { head: string; rows: SettingRow[] }[] {
+export function modelSections($: EngineInterface, duties: readonly Duty[] = DUTIES): Section[] {
   const t = tuned()
   const isLive: Record<Duty, boolean> = { looks: live.isGuessing, next: live.nextStepsMode !== 'off', know: live.isKnowOn, chat: t.flags.sideChat, agent: live.nextStepsMode !== 'off' && t.flags.nextActions }
   return duties.map(duty => {
-    const [head, about] = DUTY_HEAD[duty]
+    const [head, about, off] = DUTY_HEAD[duty]
     const held = t.duties[duty]
     return {
       head,
+      about: isLive[duty] ? about : off,
       rows: [
-        pickRow(`model-${duty}`, 'Model', about, MODELS, held.model, capital, model => setTuning($, { duties: { [duty]: { model } } }), { isWide: true, isLive: isLive[duty] }),
-        ...(duty === 'agent' ? [] : [pickRow(`effort-${duty}`, 'Effort', duty === 'looks' ? 'Auto leaves it to the model' : "Auto keeps the session's level. On some models another one makes the first request read the conversation anew", EFFORTS, held.effort, v => EFFORT_NAME[v] ?? capital(v), effort => setTuning($, { duties: { [duty]: { effort } } }), { isWide: true, isLive: isLive[duty] })]),
+        pickRow(`model-${duty}`, 'Model', '', MODELS, held.model, capital, model => setTuning($, { duties: { [duty]: { model } } }), { isWide: true, isLive: isLive[duty] }),
+        ...(duty === 'agent' ? [] : [pickRow(`effort-${duty}`, 'Effort', duty === 'looks' || held.effort === 'auto' ? '' : 'On some models the first request then reads the whole conversation anew', EFFORTS, held.effort, v => EFFORT_NAME[v] ?? capital(v), effort => setTuning($, { duties: { [duty]: { effort } } }), { isWide: true, isLive: isLive[duty] })]),
         ...(duty === 'looks'
           ? [
-              pickRow('pace', 'How often', 'Calm asks half as often, Often about twice as often', PACES, t.pace, capital, pace => setTuning($, { pace }), { isLive: live.isGuessing }),
-              flagRow($, 'stepLooks', 'A look for each step', 'A second opinion on every open step, at about twice the requests. Off, one request judges the whole list', live.isGuessing),
-              flagRow($, 'agentLooks', 'A look for each agent', 'Titles and times of the agents. Off, none of their prompts or messages is sent', live.isGuessing),
+              pickRow('pace', 'How often', 'Calm asks half as often, Often almost twice', PACES, t.pace, capital, pace => setTuning($, { pace }), { isLive: live.isGuessing }),
+              flagRow($, 'stepLooks', 'A look for each step', 'About twice the requests. Off, one judges them all', live.isGuessing),
+              flagRow($, 'agentLooks', 'A look for each agent', 'Off, none of their prompts or messages is sent', live.isGuessing),
             ]
           : []),
       ],
@@ -163,21 +174,64 @@ async function setOption($: EngineInterface, field: 'twinkle' | 'doneBarSeconds'
   }
 }
 
-// the first tab: this mod's bars, sounds and suggestions, the same on every screen but for the rows `own` adds
+// the bars and sounds, the same on every screen but for the rows `own` adds
 export function progressSections(
   $: EngineInterface,
   t0: ReturnType<typeof tuned>,
-  own: { footer: SettingRow[]; looks: SettingRow[] },
+  own: { looks: SettingRow[]; lists: SettingRow[] },
   redraw: () => Promise<unknown>,
 ): Section[] {
   const w = live.words
   const secs = Math.round(live.doneStaysMs / 1000)
   // /config takes any seconds: one the window has no cell for gets its own, picked
   const stays = STAYS.includes(secs) ? STAYS : [...STAYS, secs].sort((a, b) => a - b)
-  const secsLabel = (n: number) => w.secs.replace('{n}', String(n))
-  // the cells of the segmented controls: the seconds a finished bar stays, where next steps are suggested, how short an
-  // answer gets none
-  const stayCells: SegCell[] = stays.map(n => ({ key: `stay-${n}`, label: secsLabel(n), isPicked: n === secs, pick: () => setOption($, 'doneBarSeconds', n) }))
+  const stayCells: SegCell[] = stays.map(n => ({ key: `stay-${n}`, label: w.secs.replace('{n}', String(n)), isPicked: n === secs, pick: () => setOption($, 'doneBarSeconds', n) }))
+  return [
+    {
+      head: w.g1,
+      rows: [
+        flagRow($, 'plain', 'Performance mode', `No animations: plain bars and agent rows${live.plainStill}`, true, redraw),
+        { key: 'twinkle', title: w.fx, about: w.fxd, isOn: live.isTwinkling, isLive: !t0.flags.plain, waits: 'Waits while Performance mode is on', isUnder: true, press: () => setOption($, 'twinkle', !live.isTwinkling) },
+        flagRow($, 'modelColors', 'Model colours', 'Bars and rows in the colour of their model'),
+        flagRow($, 'askAmber', 'Amber on a question', 'The bar turns amber when an answer ends on one'),
+        ...own.looks,
+        ...(live.hasPromptButtons ? [{ key: PROMPT_BUTTONS, title: w.pb, about: w.pbd, isOn: live.isPromptButtonsOn, press: () => setChoice($, PROMPT_BUTTONS, !live.isPromptButtonsOn) }] : []),
+        ...(live.isVoiceShown ? [{ ...flagRow($, 'voice', 'Voice button', 'Beside the send button', live.isPromptButtonsOn), isUnder: true }] : []),
+      ],
+    },
+    {
+      head: 'Steps and agents',
+      rows: [
+        ...own.lists,
+        flagRow($, 'stepLine', 'Step at work', 'A line under the bar for the current step'),
+        flagRow($, 'agentsBar', 'Agents bar', 'For agents that work outside a task list'),
+        pickRow('rows', 'Most agent rows', 'Under one bar; the rest fold into one line', ROW_COUNTS, t0.rowCount, String, rowCount => setTuning($, { rowCount })),
+      ],
+    },
+    {
+      head: w.g2,
+      rows: [
+        { key: AUTOCLOSE, title: w.ac, about: w.acd, isOn: live.isAutoClose, press: () => setChoice($, AUTOCLOSE, !live.isAutoClose) },
+        { key: 'stays', title: w.st, about: w.std, cells: stayCells, isLive: live.isAutoClose, isUnder: true },
+        { key: 'sounds', title: w.sn, about: live.isRemote ? 'Over SSH: a notification' : w.snd, isOn: live.isSoundOn, press: () => setChoice($, SOUNDS, !live.isSoundOn) },
+        { ...flagRow($, 'chimeAsk', 'Chime on a question', 'When Claude waits for you', live.isSoundOn), isUnder: true },
+        { ...flagRow($, 'chimeDone', 'Chime on the finish', 'When a bar is done', live.isSoundOn), isUnder: true },
+      ],
+    },
+    {
+      head: 'Time estimates',
+      rows: [
+        { key: TIME_GUESS, title: 'Haiku titles and times', about: 'Small requests name the work and judge its time', isOn: live.isGuessing, press: () => setChoice($, TIME_GUESS, !live.isGuessing) },
+        flagRow($, 'learn', 'Learn from past work', 'Keeps how long work took, on this computer'),
+        { key: 'forget', title: 'What was learnt', about: `${getKnown().jobs.length} jobs${getKnown().small?.length ? `, ${getKnown().small?.length} small ones` : ''} and ${getKnown().agents.length} agents${trialText() ? `. ${trialText()}` : ''}`, cells: [{ key: 'forget-now', label: 'Forget', isPicked: false, pick: () => forgetPast($) }], isUnder: true, extra: 1.15 },
+      ],
+    },
+  ]
+}
+
+// what is offered after an answer, and the chat beside the conversation
+export function nextSections($: EngineInterface, t0: ReturnType<typeof tuned>): Section[] {
+  const w = live.words
   const nextCells: SegCell[] = [
     { key: 'next-off', label: w.off, mode: 'off' as const },
     { key: 'next-terminal', label: w.term, mode: 'terminal' as const },
@@ -185,48 +239,19 @@ export function progressSections(
   ].filter(c => live.nextModes.includes(c.mode)).map(c => ({ key: c.key, label: c.label, isPicked: c.mode === live.nextStepsMode, pick: () => setNextSteps($, c.mode) }))
   const least = [40, 80, 200]
   const charCells: SegCell[] = (least.includes(live.minAnswerChars) ? least : [...least, live.minAnswerChars].sort((a, b) => a - b)).map(n => ({ key: `chars-${n}`, label: String(n), isPicked: n === live.minAnswerChars, pick: () => setOption($, 'minAnswerChars', n) }))
-  const isNextLive = live.nextStepsMode !== 'off'
-  // the first tab: this mod's bars, sounds and suggestions, the same on every screen
+  const isLive = live.nextStepsMode !== 'off'
+  const under = { isUnder: true, isLive }
   return [
     {
-      head: w.g1,
-      rows: [
-        flagRow($, 'plain', 'Performance mode', `Turns off every animation of this mod: plain bars and agent rows${live.plainStill}. All of it works as before`, true, redraw),
-        { key: 'twinkle', title: w.fx, about: w.fxd, isOn: live.isTwinkling, isLive: !t0.flags.plain, press: () => setOption($, 'twinkle', !live.isTwinkling) },
-        ...own.footer,
-        { key: TIME_GUESS, title: 'Haiku titles and time estimates', about: 'Each step and each agent has a small Haiku of its own that looks at it now and then (every 45 s to 3 min), apart from your conversation; off, the bars keep their own names and usual times', isOn: live.isGuessing, press: () => setChoice($, TIME_GUESS, !live.isGuessing) },
-        ...own.looks,
-        ...(live.hasPromptButtons ? [{ key: PROMPT_BUTTONS, title: w.pb, about: w.pbd, isOn: live.isPromptButtonsOn, press: () => setChoice($, PROMPT_BUTTONS, !live.isPromptButtonsOn) }] : []),
-        ...(live.isVoiceShown ? [flagRow($, 'voice', 'Voice button', 'Beside the send button', live.isPromptButtonsOn)] : []),
-        flagRow($, 'modelColors', 'Model colours', 'Bars and rows wear the colour of their model. Off, all wear one'),
-        flagRow($, 'stepLine', 'Step at work', 'A line under the bar for what is worked on now'),
-        flagRow($, 'agentsBar', 'Agents bar', 'A bar of their own for agents that work outside a task list'),
-        pickRow('rows', 'Agent rows', 'The most under one bar; the rest fold into one line', ROW_COUNTS, t0.rowCount, String, rowCount => setTuning($, { rowCount })),
-      ],
-    },
-    {
-      head: w.g2,
-      rows: [
-        { key: AUTOCLOSE, title: w.ac, about: w.acd, isOn: live.isAutoClose, press: () => setChoice($, AUTOCLOSE, !live.isAutoClose) },
-        { key: 'stays', title: w.st, about: w.std, cells: stayCells, isLive: live.isAutoClose },
-        { key: 'sounds', title: w.sn, about: live.isRemote ? 'Over SSH: a notification' : w.snd, isOn: live.isSoundOn, press: () => setChoice($, SOUNDS, !live.isSoundOn) },
-        flagRow($, 'chimeAsk', 'Chime on a question', 'When Claude waits for you', live.isSoundOn),
-        flagRow($, 'chimeDone', 'Chime on the finish', 'When a bar is done', live.isSoundOn),
-        flagRow($, 'askAmber', 'Amber on a question', 'A bar turns amber when an answer ends on a question'),
-        flagRow($, 'learn', 'Learn from past work', 'Keeps how long jobs and agents took on this computer, for better estimates'),
-        { key: 'forget', title: 'What was learnt', about: `${getKnown().jobs.length} jobs${getKnown().small?.length ? `, ${getKnown().small?.length} small ones` : ''} and ${getKnown().agents.length} agents${trialText() ? `. ${trialText()}` : ''}`, cells: [{ key: 'forget-now', label: 'Forget', isPicked: false, pick: () => forgetPast($) }], extra: 1.15 },
-      ],
-    },
-    {
-      head: 'Suggestions and questions',
+      head: 'Next steps and side chat',
       rows: [
         { key: NEXT_STEPS, title: w.ns, about: w.nsd, cells: nextCells, extra: 1.15 },
-        pickRow('count', 'How many', 'The most suggestions on the card', COUNTS, t0.nextCount, String, nextCount => setTuning($, { nextCount }), { isLive: isNextLive }),
-        flagRow($, 'nextActions', 'Buttons on the card', 'Send, Side chat, Add to box, Give to an agent, Copy, Remove, Other ideas', isNextLive),
-        flagRow($, 'nextGhost', 'First one in the box', 'The first suggestion also stands dim in the message box', isNextLive),
-        flagRow($, 'sideChat', 'Side chat', 'Ask about the conversation in a side pane, apart from it: /side'),
-        { key: 'chars', title: 'Shortest answer', about: 'Characters an answer needs to get next steps', cells: charCells, isLive: isNextLive },
-        { key: 'skills', title: 'Suggest commands', about: 'A next step may be a slash command', isOn: live.isSuggestingSkills, press: () => setOption($, 'suggestSkills', !live.isSuggestingSkills) },
+        { ...pickRow('count', 'How many', 'The most suggestions at once', COUNTS, t0.nextCount, String, nextCount => setTuning($, { nextCount })), ...under },
+        { ...flagRow($, 'nextGhost', 'First one in the box', 'The first also stands dim in the message box'), ...under },
+        { ...flagRow($, 'nextActions', 'Buttons on the card', 'Send, Copy, Give to an agent and more'), ...under },
+        { key: 'skills', title: 'Suggest commands', about: 'A suggestion may be a slash command', isOn: live.isSuggestingSkills, press: () => setOption($, 'suggestSkills', !live.isSuggestingSkills), ...under },
+        { key: 'chars', title: 'Shortest answer', about: 'Characters an answer needs to get next steps', cells: charCells, ...under },
+        flagRow($, 'sideChat', 'Side chat', 'Ask about the conversation in a side pane: /side'),
       ],
     },
   ]
@@ -237,8 +262,8 @@ export function displayFlag($: EngineInterface, key: 'terminal' | 'app', p: View
   return { key: `${key}-${field}`, title, about, isOn: p[field], press: () => setProfile($, key, { [field]: !p[field] }) }
 }
 
-// the rows of a Display tab that both kinds of screen have, `own` after them. English, as the words table has no terms for them
-export function displayRows($: EngineInterface, key: 'terminal' | 'app', p: ViewProfile, hasSudo: boolean, head: string, own: SettingRow[]): Section[] {
+// the rows of a Display tab that both kinds of screen have, `talk` and `own` after those of their section. English, as the words table has no terms for them
+export function displayRows($: EngineInterface, key: 'terminal' | 'app', p: ViewProfile, hasSudo: boolean, own: SettingRow[], talk: SettingRow[] = []): Section[] {
   const set = (change: Partial<ViewProfile>) => setProfile($, key, change)
   const flag = (field: Parameters<typeof displayFlag>[3], title: string, about: string) => displayFlag($, key, p, field, title, about)
   const picks = <F extends 'tools'>(field: F, list: [ViewProfile[F], string][]): SegCell[] =>
@@ -252,13 +277,14 @@ export function displayRows($: EngineInterface, key: 'terminal' | 'app', p: View
   }))
   return [
     {
-      head,
+      head: 'Conversation',
       rows: [
         { key: `${key}-preset`, title: 'Preset', about: preset === null ? 'Custom: the choices below' : 'Sets every choice below at once', cells: presets, extra: 1.15 },
-        { key: `${key}-tools`, title: 'Tool calls', about: 'Compact keeps the call and hides its result', cells: picks('tools', [['full', 'Full'], ['compact', 'Compact'], ['hidden', 'Hidden']]), extra: 1.15 },
-        flag('failed', 'Failed calls', 'Show a failed call even when calls are hidden'),
-        flag('notes', 'Working notes', 'Keep messages written between tool calls after the answer'),
+        { key: `${key}-tools`, title: 'Tool calls', about: 'Compact hides the result of a call', cells: picks('tools', [['full', 'Full'], ['compact', 'Compact'], ['hidden', 'Hidden']]), extra: 1.15 },
+        { ...flag('failed', 'Failed calls', 'Shown in full all the same'), isUnder: true, isLive: p.tools !== 'full', waits: 'Full shows them anyway' },
+        flag('notes', 'Working notes', 'Messages between tool calls stay after the answer'),
         flag('notices', 'Task notices', 'Rows that report a background task'),
+        ...talk,
       ],
     },
     {

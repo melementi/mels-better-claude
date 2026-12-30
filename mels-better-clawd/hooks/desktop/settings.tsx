@@ -32,7 +32,7 @@ function motionRow($: EngineInterface, name: BackdropName): SettingRow {
 export async function appSections($: EngineInterface): Promise<Section[]> {
   const p: ViewProfile = await profileOf($, 'app')
   const backdrop = await backdropOf($)
-  return displayRows($, 'app', p, (await readSudo($)) !== null, 'Desktop and mobile', [
+  return displayRows($, 'app', p, (await readSudo($)) !== null, [
     {
       key: 'app-backdrop',
       title: 'Backdrop',
@@ -67,12 +67,13 @@ export async function backdropSections($: EngineInterface): Promise<Section[]> {
 }
 
 // the first tab's rows that only the desktop has
-export function desktopOnlyRows($: EngineInterface): { footer: SettingRow[]; looks: SettingRow[] } {
+export function desktopOnlyRows($: EngineInterface): SettingRow[] {
   const w = live.words
-  return {
-    footer: [{ key: 'context', title: w.cx, about: w.cxd, isOn: live.isContextShown, press: () => setChoice($, CONTEXT_SHOWN, !live.isContextShown) }, flagRow($, 'cache', 'Prompt cache', 'In the footer, how long the conversation stays cached; once it is cold, your next message costs more')],
-    looks: [{ key: SHOULD_KNOW, title: 'You should know', about: 'On long tasks, a second look at the conversation flags what you might miss; it counts toward your usage', isOn: live.isKnowOn, press: () => setChoice($, SHOULD_KNOW, !live.isKnowOn) }],
-  }
+  return [
+    { key: 'context', title: w.cx, about: w.cxd, isOn: live.isContextShown, press: () => setChoice($, CONTEXT_SHOWN, !live.isContextShown) },
+    flagRow($, 'cache', 'Prompt cache', 'In the footer, how long the conversation stays cached; once it is cold, your next message costs more'),
+    { key: SHOULD_KNOW, title: 'You should know', about: 'On long tasks, a second look at the conversation flags what you might miss; it counts toward your usage', isOn: live.isKnowOn, press: () => setChoice($, SHOULD_KNOW, !live.isKnowOn) },
+  ]
 }
 
 // whether the app draws a list to pick from. A phone may be sent an empty box for one, and a hook cannot tell

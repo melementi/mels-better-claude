@@ -24,7 +24,7 @@ import { saveNow } from './shared/saved'
 import { resetNext, suggestFirst } from './shared/suggest'
 import { cardAbove, drawCardAlone } from './shared/above-prompt'
 import { registerCommands, toggleBars, foldStrips, toggleAutoClose, showSettings, askAside, clearBars } from './shared/commands'
-import { SETTINGS, openSettings, claudeSections, progressSections, shownTab } from './shared/settings-rows'
+import { SETTINGS, openSettings, claudeSections, nextSections, progressSections, shownTab } from './shared/settings-rows'
 import { startNotes, loadView, noteStep, foldNotes, drawToolUse, drawToolResult, drawToolGroup, drawUserMessage, drawAssistantMessage } from './shared/view-hooks'
 import { DESKTOP_TUNING, lowerSideChat } from './desktop/defaults'
 import { showBackdrop, appShade, drawBackdrop, holdTheme } from './desktop/view-hooks'
@@ -351,7 +351,7 @@ export const register: Register = (on, options) => {
     const t0 = await readTuning($)
     const tab = shownTab(await read($, settingsTab))
     const page =
-      tab === 'progress' ? progressPage(progressSections($, t0, e.surface === 'desktop' ? desktopOnlyRows($) : { footer: [], looks: [] }, () => showBackdrop($).catch(() => {})))
+      tab === 'progress' ? progressPage([...progressSections($, t0, { looks: e.surface === 'desktop' ? desktopOnlyRows($) : [], lists: [] }, () => showBackdrop($).catch(() => {})), ...nextSections($, t0)])
       : tab === 'models' ? modelPage($, hasLists(e.surface) ? 'Same as this chat' : 'This chat', e.surface === 'desktop')
       : tab === 'claude' ? claudePage(await claudeSections($, (key, value) => claudeChanged($, key, value)))
       : tab === 'backdrop' ? backdropPage(await backdropSections($), () => update($, settingsTab, () => 'app' as const))

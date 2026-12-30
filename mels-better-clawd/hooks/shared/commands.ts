@@ -66,7 +66,7 @@ export async function toggleAutoClose($: EngineInterface) {
 }
 
 // the words that name a tab in one of the two mods: one this window has not got opens the first tab
-const OTHERS = ['terminal', 'desktop', 'backdrops']
+const OTHERS = ['terminal', 'replies', 'desktop', 'backdrops']
 function tabNamed(word: string): SettingsTab | undefined {
   if ('backdrops'.startsWith(word) && live.tabs.some(([id]) => id === 'app')) return 'backdrop'
   const own = live.tabs.find(([id, label]) => id === word || label.toLowerCase().startsWith(word))?.[0]

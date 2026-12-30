@@ -156,4 +156,4 @@ export type CacheFigure = { text: string; color?: 'success' | 'warning' | 'error
 export type SudoState = { kind: 'off' } | { kind: 'standing' } | { kind: 'on'; left: string }
 
 // `backdrop` is the picture list, opened from the Desktop tab
-export type SettingsTab = 'progress' | 'models' | 'terminal' | 'app' | 'claude' | 'backdrop'
+export type SettingsTab = 'progress' | 'models' | 'terminal' | 'replies' | 'app' | 'claude' | 'backdrop'
