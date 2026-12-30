@@ -48,6 +48,7 @@ function engine(on: On, stored: Record<string, unknown> = {}) {
   on('theme.set', () => ({ value: { isDrawn: true, requestId: 'x' } }) as never)
   clock = mock.clock(on, { now: NOW })
   on('command.register', () => ({ value: { command: 'x' } }))
+  on('tool.register', () => ({ value: { tool: 'x' } }))
   on('tool.list', () => ({ value: [{ name: 'Read' }] as never }))
   on('config.list', () => ({ value: [] }))
   on('session.id', () => ({ value: sessionId }))

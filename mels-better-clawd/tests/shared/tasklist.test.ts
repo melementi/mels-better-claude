@@ -181,14 +181,14 @@ test('a subagent task list does not take the bar', async ($, on) => {
 
 test('plan_progress tool is gone', async ($, on) => {
   engine(on)
-  // the mod hands the session no tool of its own
-  const registered: unknown[] = []
+  // the only tool a mod hands the session is the terminal mod's list of steps
+  const registered: string[] = []
   on('tool.register', (_, e) => {
-    registered.push(e)
+    registered.push(e.name)
     return { value: { tool: 'x' } }
   })
   await start($)
-  expect(registered).toEqual([])
+  expect(registered.filter(name => name !== 'steps')).toEqual([])
 })
 
 test('the pure mappings', () => {
