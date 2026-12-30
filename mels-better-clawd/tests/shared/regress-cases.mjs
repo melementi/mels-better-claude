@@ -1257,6 +1257,14 @@ export default {
     await E.taskTool('TaskUpdate', { agentId: 'ag1', taskId: '2', status: 'completed' })
     return [E.steps('tasks'), E.steps('tasks') === 'Step 1:done Step 2:pending']
   },
+  async a_refused_task_update_ticks_nothing(E) {
+    // TaskUpdate answers a refusal as a result, not as an error: success false, or an error text
+    await E.taskTool('TaskCreate', { subject: 'A', description: 'a' }, { task: { id: '1' } })
+    await E.taskTool('TaskUpdate', { taskId: '1', status: 'completed' }, { success: false, taskId: '1', updatedFields: [] })
+    const first = E.steps('tasks')
+    await E.taskTool('TaskUpdate', { taskId: '1', status: 'completed' }, { taskId: '1', updatedFields: [], error: 'blocked' })
+    return [`${first}, then ${E.steps('tasks')}`, first === 'A:pending' && E.steps('tasks') === 'A:pending']
+  },
   async question_after_a_stop_question_chimes_once(E) {
     // a turn ending on "?" sets the bar waiting (one chime); an AskUserQuestion or ExitPlanMode while it waits is about
     // that bar: no second chime, and the person's answer takes the bar back to work (the askedIds branches)

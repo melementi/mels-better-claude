@@ -190,8 +190,9 @@ export function fromTaskTools(prev: Plan | null, tool: 'TaskCreate' | 'TaskUpdat
     const step: PlanStep = { title, status: 'pending', substeps: [], taskId, ...(said ? { said } : {}), ...(about && about !== title ? { about } : {}) }
     return bar(TASKS_ID, 'Tasks', isFresh ? [step] : [...steps, step], prev, isFresh, now)
   }
-  // TaskUpdate
-  if (!prev) return null
+  // TaskUpdate. It answers a refusal as a result (success false, an error text), not as a failed call
+  const answer = obj(result)
+  if (!prev || answer?.success === false || answer?.error) return null
   const key = typeof input.taskId === 'number' ? String(input.taskId) : typeof input.taskId === 'string' ? input.taskId.trim() : ''
   const at = steps.findIndex(st => st.taskId === key)
   const st = steps[at]
