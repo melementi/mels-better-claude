@@ -116,7 +116,7 @@ export function drawCharSettings($: EngineInterface, e: RenderInput<'Pane'>, tab
   const tabsWide = (names: string[], extra = 0) => names.reduce((n, x) => n + columnsOf(x) + extra + 2, -2)
   const hasKeys = isTerminal && tabsWide(full, 3) <= paneCells
   const names = [full, full.map((label, i) => (live.tabs[i]?.[0] === 'claude' ? (short[i] ?? label) : label))].find(x => tabsWide(x) <= paneCells) ?? short
-  const keys = isTerminal && !e.viewport.isFullscreen ? KEYS : ''
+  const keys = isTerminal && e.viewport?.isFullscreen === false ? KEYS : ''
   const isBeside = tabsWide(names, hasKeys ? 3 : 0) + 4 + columnsOf(keys) <= paneCells
   return (
     <Box flexDirection="column">
