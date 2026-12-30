@@ -47,6 +47,8 @@ test('older store without the fields: defaults apply', async ($, on) => {
   engine(on, { autoclose: true, sounds: true })
   await start($)
   const ui = await pane($, SURFACE)
+  // next steps have a tab of their own in the terminal
+  if (SURFACE === 'terminal') await ui.press({ key: 'tab-replies' })
   expect(await picked(ui)).toEqual(['next-off'])
   await ui.unmount()
 })

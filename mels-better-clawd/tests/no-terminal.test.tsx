@@ -40,7 +40,7 @@ test('the window has no Terminal tab and no Pictures switch, and /progress-setti
   await run($, 'terminal')
   const after = await keys(ui)
   expect(after).toContain('flag-plain')
-  expect((await ui.findAll({ type: 'Text' })).map(t => String(t.text ?? '')).join('|')).toContain('plain bars and agent rows, a still backdrop. All of it works as before')
+  expect((await ui.findAll({ type: 'Text' })).map(t => String(t.text ?? '')).join('|')).toContain('No animations: plain bars and agent rows, a still backdrop')
   expect(after.filter(k => k.startsWith('iui-') || k.startsWith('terminal-'))).toEqual([])
   await ui.unmount()
   expect(registered.find(c => c.name === 'progress-settings')?.argumentHint).toBe('[progress|models|desktop|claude|backdrop]')

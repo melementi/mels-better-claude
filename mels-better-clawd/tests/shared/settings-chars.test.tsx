@@ -52,16 +52,12 @@ test('a wide window names its tabs in full and shows every cell of a row', async
   expect(all.filter(([k]) => k!.startsWith('model-')).map(([k]) => k)).toEqual(MODELS.map(m => `model-${m}`))
 })
 
-test('a window with less room shortens the longest tab first, then every one', async ($, on) => {
-  const labels = async (cols: number) => {
-    const ui = await draw($, on, cols)
-    const all = (await buttons(ui)).filter(([k]) => k!.startsWith('tab-')).map(([, label]) => label)
-    await ui.unmount()
-    return all
-  }
-  expect(await labels(39)).toEqual(TABS.map(([, label]) => label))
-  expect(await labels(34)).toEqual(['Progress', 'Models', 'Desktop', 'Claude'])
-})
+// with less room the longest name goes short first, then every one
+for (const [cols, names] of [[39, TABS.map(([, label]) => label)], [34, ['Progress', 'Models', 'Desktop', 'Claude']], [30, TABS.map(([id, label]) => SHORT_TABS[id] ?? label)]] as const)
+  test(`the tabs' names in ${cols} columns`, async ($, on) => {
+    const all = await buttons(await draw($, on, cols))
+    expect(all.filter(([k]) => k!.startsWith('tab-')).map(([, label]) => label)).toEqual([...names])
+  })
 
 test('a narrow window shows the picked cell alone, a press going on to the next', async ($, on) => {
   picked = 'opus'

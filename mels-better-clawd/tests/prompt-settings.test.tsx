@@ -48,7 +48,7 @@ test('desktop: Next steps segmented row, Off picked by default, and no Prompt bu
   const all = await texts(ui)
   expect(all).toContain('Next steps')
   expect(all).not.toContain('Prompt buttons')
-  expect(all).toContain('Suggested prompts after an answer (one model call each)')
+  expect(all).toContain('Prompts to send after an answer, one model call each')
   expect(await keys(ui)).toEqual(expect.arrayContaining(['next-off', 'next-everywhere']))
   expect(await keys(ui)).not.toContain('promptButtons')
   // the terminal is the other mod's: a card asked for there alone would never come
