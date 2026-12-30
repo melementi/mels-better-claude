@@ -43,7 +43,9 @@ function engine(on: On) {
   on('session.id', () => ({ value: 's1' }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('agent.list', () => ({ value: [row('a1'), row('a2')] as never }))
-  on('tool.call', () => ({ result: {} }) as never)
+  // as the real tool: every task of the session's list has an id of its own
+  let tasks = 0
+  on('tool.call', ((_: unknown, e: { tool: string }) => ({ result: e.tool === 'TaskCreate' ? { task: { id: String(++tasks) } } : {} })) as never)
   on('turn.complete', () => ({ text: '' }))
   on('ui.open', () => ({ value: { isPlaced: true } }) as never)
   on('ui.log', () => ({ value: undefined }) as never)
