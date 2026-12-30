@@ -113,7 +113,7 @@ Type `/progress-settings`, or click the ⚙ in the footer (desktop app). A chang
 
 ### Progress tab
 
-The settings stand in cards: Appearance, Footer, Agents, Finished bars, Chimes, Time estimates, Suggestions after an answer, and Side chat and notes. A setting that waits for another is dim, and the other one says so. Rows marked desktop are not on mobile.
+The settings stand in cards: Appearance, Footer, Agents, Finished bars, Chimes, Time estimates, Suggestions after an answer, and Side chat and notes. A setting that waits for another is dim, and the other one says so. Failed calls, on the Desktop tab, waits while Tool calls is on Full. Rows marked desktop are not on mobile.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -121,12 +121,12 @@ The settings stand in cards: Appearance, Footer, Agents, Finished bars, Chimes, 
 | Effects | On | Twinkling dots in the bars and agent rows |
 | Context bar (desktop) | On | Tokens in use in the footer |
 | Prompt cache (desktop) | On | Time left in the prompt cache, in the footer |
-| Haiku titles and time estimates | On | The small requests that title the work and judge the time left |
+| Haiku titles and times | On | The small requests that title the work and judge the time left |
 | You should know (desktop) | On | The notes on long tasks |
 | Model colours | On | Bars and rows wear the colour of their model |
 | Step at work | On | The line under a bar for the current step |
 | Agents bar | On | A bar for agents that work outside a task list |
-| Agent rows | 5 | The most under one bar: 3, 5 or 8 |
+| Most agent rows | 5 | Under one bar: 3, 5 or 8 |
 | Auto-close | On | A finished bar leaves on its own |
 | Stays for | 30 s | 10, 30 or 60 seconds |
 | Sounds | On | Both chimes |
