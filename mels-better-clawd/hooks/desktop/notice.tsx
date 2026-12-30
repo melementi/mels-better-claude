@@ -47,8 +47,11 @@ async function isOff($: EngineInterface) {
 export async function registerNotice($: EngineInterface, surface: RenderSurface | null) {
   if (surface !== 'terminal') return
   // a name another plugin holds refuses it: the rest of the session's start goes on
+  const command = { name: 'better-clawd-cli', description: `Install ${CLI}, the bars for the terminal`, argumentHint: '[hide|show]' }
   hasCommand = await Promise.resolve()
-    .then(() => $.command.register({ name: 'better-clawd-cli', description: `Install ${CLI}, the bars for the terminal`, argumentHint: '[hide|show]', aliases: ['mel-cli'] }))
+    .then(() => $.command.register({ ...command, aliases: ['mel-cli'] }))
+    // the name before this one is another plugin's: without it
+    .catch(() => $.command.register(command))
     .then(() => true)
     .catch(() => false)
 }

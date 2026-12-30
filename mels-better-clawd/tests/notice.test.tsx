@@ -13,6 +13,7 @@ let registered: string[] = []
 let described = ''
 let isUnder = false
 let isNameTaken = false
+let isOldNameTaken = false
 let ran: string[][] = []
 let answers: (() => Promise<{ exitCode: number; stdout: string; stderr: string }>)[] = []
 
@@ -23,6 +24,7 @@ function engine(on: On, store: Record<string, unknown> = {}) {
   described = ''
   isUnder = false
   isNameTaken = false
+  isOldNameTaken = false
   ran = []
   answers = []
   mock.env(on, {})
@@ -42,6 +44,7 @@ function engine(on: On, store: Record<string, unknown> = {}) {
   on('command.register', (_, e) => {
     const { name, description } = e as { name: string; description: string }
     if (isNameTaken && name === 'better-clawd-cli') throw new Error('the name is taken')
+    if (isOldNameTaken && (e as { aliases?: string[] }).aliases?.includes('mel-cli')) throw new Error('the name is taken')
     registered.push(name)
     described = description.toLowerCase()
     return { value: { command: 'x' } }
@@ -201,6 +204,14 @@ test('a /better-clawd-cli that is another plugin\'s installs nothing', async ($,
   await start($)
   expect(await cliCommand($)).toBe('')
   expect(ran).toEqual([])
+})
+
+test('the command is there without its old name where another plugin holds that', async ($, on) => {
+  engine(on)
+  isOldNameTaken = true
+  await start($)
+  expect(registered).toContain('better-clawd-cli')
+  expect(await cliCommand($, 'hide')).toContain('is hidden')
 })
 
 test('/better-clawd-cli hide and show are for the row and install nothing; another word is explained', async ($, on) => {

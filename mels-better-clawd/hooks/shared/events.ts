@@ -209,15 +209,17 @@ export async function received($: EngineInterface, e: Input<'session.receive'>) 
   if (from !== '' && !e.agentId) await recordMessage($, from, e.text, 'agent').catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
 }
 
+// an answer that ends on a question. ？ and ؟ are the full-width (zh, ja) and Arabic marks; bold, code, a bracket or a
+// quote may close the question
+export const endsAsking = (answer: string) => /[?？؟][*_`)\]"'»”’」』）]*\s*$/.test(answer)
+
 // an open bar at the end of a turn: a question to the user marks it waiting on its own; a turn is never sent back. Read at
 // turn.complete: on a managed computer Claude Code skips an installed mod's classic.Stop
 async function questionAsked($: EngineInterface, answer: string) {
   if (!tuned().flags.askAmber) return
   const open = (await read($, plans)).filter(p => isOpenPlan(p))
   if (open.length === 0) return
-  // ？ and ؟ are the full-width (zh, ja) and Arabic marks; bold, code, a bracket or a quote may close the question
-  const asks = /[?？؟][*_`)\]"'»”’」』）]*\s*$/.test(answer)
-  if (!asks) return
+  if (!endsAsking(answer)) return
   // a bar Claude already set waiting is the one asked about: no second bar turns amber, no second chime
   if ((await waitingIds($)).length > 0) return
   const last = open[open.length - 1]
