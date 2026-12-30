@@ -47,7 +47,7 @@ function engine(on: On, hasTool = true) {
 // the row's buttons, in order, as the app shows them
 const footer = async ($: Engine) => {
   const ui = await $.ui.mount({ plugin: 'mels-better-clawd', surface: 'desktop', component: 'SessionMode', props: { modes: [] }, viewport: { columns: 120, rows: 40, isFullscreen: true } } as never)
-  const words = (await ui.findAll({ type: 'Button' })).map(b => `${String(b.key)}=${String(b.text || b.label || '')}`)
+  const words = (await ui.findAll({ type: 'Button' })).map(b => `${String(b.key)}=${String(b.text ?? '')}`)
   await ui.unmount()
   return words
 }
