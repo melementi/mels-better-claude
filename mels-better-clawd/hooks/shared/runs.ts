@@ -114,6 +114,22 @@ async function takeOverPlan($: EngineInterface) {
 }
 
 const LEAD_MIN_MS = 3000
+// the session's own list as a call changed it. isAdding: the call made steps, so the time before the list is accounted for
+// and an approved plan gives way to it
+export async function mirrorList($: EngineInterface, make: (prev: Plan | null, now: number) => Plan | null, isAdding: boolean) {
+  const now = await $.clock.now()
+  // a wait still going on is not in that time
+  const from = live.leadFrom > 0 && live.waitFrom !== null ? live.leadFrom + Math.max(0, now - live.waitFrom) : live.leadFrom
+  await mirror($, TASKS_ID, prev => {
+    const next = make(prev, now)
+    // a list made in the middle of a turn goes on with the time the turn has taken
+    return next && next.startedAt === now && prev?.startedAt !== now && from > 0 && now - from >= LEAD_MIN_MS ? { ...next, startedAt: from, lead: now - from } : next
+  }).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
+  if (!isAdding) return
+  live.leadFrom = 0
+  await takeOverPlan($).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
+}
+
 export async function mirrorTasks<R extends { deny?: unknown; isError?: boolean; result?: unknown }>($: EngineInterface, tool: 'TodoWrite' | 'TaskCreate' | 'TaskUpdate', e: { agentId?: string }, ran: R): Promise<R> {
   if (ran.deny !== undefined || ran.isError === true) return ran
   const input = e as Record<string, unknown>
@@ -124,21 +140,9 @@ export async function mirrorTasks<R extends { deny?: unknown; isError?: boolean;
     const own = (await readDetails($))[e.agentId]?.list?.stages.flatMap(s => s.steps) ?? []
     if (own.some(st => st.taskId === String(input.taskId ?? '').trim())) return ran
   }
-  const now = await $.clock.now()
   // what a step is to do may quote anything, and is kept and shown to Haiku: masked before it is cut
   const about = typeof input.description === 'string' ? { description: masked(input.description.slice(0, 4000)) } : {}
-  // a wait still going on is not in that time
-  const from = live.leadFrom > 0 && live.waitFrom !== null ? live.leadFrom + Math.max(0, now - live.waitFrom) : live.leadFrom
-  await mirror($, TASKS_ID, prev => {
-    const next = fromTaskTools(prev, tool, { ...input, ...about }, now, ran.result)
-    // a list made in the middle of a turn goes on with the time the turn has taken
-    return next && next.startedAt === now && prev?.startedAt !== now && from > 0 && now - from >= LEAD_MIN_MS ? { ...next, startedAt: from, lead: now - from } : next
-  }).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
-  if (tool !== 'TaskUpdate') {
-    live.leadFrom = 0
-    await takeOverPlan($).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`))
-  }
-
+  await mirrorList($, (prev, now) => fromTaskTools(prev, tool, { ...input, ...about }, now, ran.result), tool !== 'TaskUpdate')
   return ran
 }
 
