@@ -506,6 +506,8 @@ async function toasts(E, c) {
   E.$.ui.copy = async () => ({ isCopied })
   let spawned = { deny: 'no room for it' }
   E.$.agent.spawn = async () => spawned
+  // the app shows a started agent at once
+  E.$.ui.view = async () => ({})
   const onCard = async key => press(await band(E, c), key, c)
   await answered(E)
   await onCard('next-1-menu')
@@ -932,12 +934,12 @@ const SCENES = [
   bandScene('twinkle-off', busy, 'Parser fixes', { globals: () => ({ OPTIONS: { twinkle: false } }), mark: { desktop: 'Parser fixes' } }),
   bandScene('switched-off', crowd, { desktop: 'more agent' }, { kept: { tuning: JSON.stringify({ rowCount: 3, flags: { modelColors: false, stepLine: false, agentsBar: false, sideChat: false, nextActions: false } }) } }),
   { name: 'commands', draw: commands, mark: ['No plan yet', 'Progress bars hidden.', 'Agent strips folded', 'Plan bars are off', 'Agent rows are off', 'Settings wait for room', 'Settings did not open', 'The side chat is off', 'Progress bars removed.'] },
-  { name: 'toasts', kept: { nextSteps: '"everywhere"' }, draw: toasts, mark: ['Copied', 'did not take the copy', 'holds a draft', 'Not sent', 'did not take it', 'No agent started', 'An agent is on it', 'No other ideas', 'forgotten', 'a policy holds', 'Send or clear'] },
+  { name: 'toasts', kept: { nextSteps: '"everywhere"' }, draw: toasts, mark: c => ['Copied', 'did not take the copy', 'holds a draft', 'Not sent', 'did not take it', 'No agent started', ...(c.surface === 'desktop' ? [] : ['An agent is on it']), 'No other ideas', 'forgotten', 'a policy holds', 'Send or clear'] },
   { name: 'row-cases', surfaces: APPS, widths: [84], draw: rowCases, mark: ['ToolGroup', 'host'] },
   { name: 'choices', draw: choices, mark: 'Custom: the choices below' },
   { name: 'late-moves', widths: BAND, draw: lateMoves, mark: { desktop: 'waiting for your answer' } },
   { name: 'footer-low', surfaces: APPS, draw: footerLow, mark: c => (c.surface === 'desktop' ? '200k' : null) },
-  { name: 'sudo', draw: sudoStates, mark: 'sudo on, no timer' },
+  { name: 'sudo', draw: sudoStates, mark: { desktop: 'Sudo status' } },
   { name: 'settings-tongues', widths: [30, 50, 84], globals: () => ({ OPTIONS: { doneBarSeconds: 45, minAnswerChars: 100 } }), draw: tongues, mark: '45' },
   { name: 'settings-states', surfaces: APPS, draw: settingsStates, mark: 'Koi Pond' },
   { name: 'no-svg', surfaces: ['desktop'], draw: inCharacters, mark: '━' },
@@ -1055,7 +1057,7 @@ const SCENES = [
   { name: 'shade-day', surfaces: APPS, widths: [84], plains: [false], kept: behind('koi-pond'), draw: shaded, mark: ['fix: parser', 'Agents · context in use', 'opus 5.6'] },
   { name: 'agent-states', widths: [84], plains: [false], draw: agentStates, mark: ['Press an agent row', 'No local detail', 'earlier', 'Now: Reading the parser', 'Tasks · 1/3', '✗ ', '● ', '1 step', 'cache ', 'Answer', 'failed', 'Messages', '→ ', '← ', 'idle', 'waiting for a message'] },
   { name: 'side-states', widths: [84], themes: ['dark'], plains: [false], draw: sideStates, mark: ['Ask on the side', 'half typed', 'Thinking…', 'Stopped', 'side-stop', 'side-use', 'point 30', 'No answer came', 'could not be asked', 'no line at all', 'Half of it', 'Question 22?'] },
-  { name: 'card-states', surfaces: APPS, widths: [50, 84], themes: ['dark'], plains: [false], kept: { nextSteps: '"everywhere"' }, draw: cardStates, mark: ['Recommended', '⌃', 'Thinking…', 'Other ideas', 'Commit the change'] },
+  { name: 'card-states', surfaces: APPS, widths: [50, 84], themes: ['dark'], plains: [false], kept: { nextSteps: '"everywhere"' }, draw: cardStates, mark: c => ['Recommended', c.surface === 'desktop' ? '✕' : '⌃', 'Thinking…', 'Other ideas', 'Commit the change'] },
   { name: 'card-no-actions', surfaces: APPS, widths: [50, 84], themes: ['dark'], plains: [false], kept: { nextSteps: '"everywhere"', ...tunedTo({ nextActions: false }) }, draw: cardPlain, mark: 'ismiss' },
   { name: 'card-no-side', widths: [50, 84], themes: ['dark'], plains: [false], kept: { nextSteps: '"everywhere"', ...tunedTo({ sideChat: false }) }, draw: cardPlain, mark: ['Send', 'Give to an agent'] },
   { name: 'know-states', surfaces: APPS, widths: [84], plains: [false], draw: knowStates, mark: ['Explaining…', 'did not come through', 'made anew', 'Show less', 'Ask in chat', 'You should know', 'Ask in side chat'] },

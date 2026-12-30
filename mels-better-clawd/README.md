@@ -280,7 +280,7 @@ Each row has more behind it:
 | Send | Sends the suggestion as your message; a draft in the box stays. A slash command goes to the box instead, for you to run. On the desktop a long one wraps, so you see all of what you send; on mobile one longer than its row is shown whole first, and a second press sends it |
 | Side chat | Asks about it in the side chat, apart from the conversation |
 | ⋯ Add to box | Puts it after the draft you have |
-| ⋯ Give to an agent | Starts a background agent on it, with the latest of the conversation as context. Its report is in its own pane |
+| ⋯ Give to an agent | Starts a background agent on it, with the latest of the conversation as context, and opens the app's own panel for it. Where the app does not show it, the Background tasks pane opens |
 | ⋯ Copy, Remove | Copies it; takes that row away |
 | ↻ Other ideas | Asks again, for ones you have not seen (one more request) |
 
@@ -300,7 +300,7 @@ Suggestions are model text and are cleaned of escape sequences and hidden or con
 
 ## Side chat
 
-`/side <question>`, or Side chat on a suggestion or a note, opens a pane where you ask about the conversation without adding to it. The answer is written out as it comes; no tool runs, and Claude never sees any of it unless you press **Put in the message box** and send that. Opened from a note, it shows the note on top and answers about it. It is this mod's own pane: a mod cannot open the desktop app's built-in side chat. It ends as that one does: closing the pane stops an answer still being written and ends the chat, and **Reopen the last side chat** in an empty one brings it back. It is empty again after `/clear`, or in the next session.
+`/side <question>`, or Side chat on a suggestion or a note, opens a pane where you ask about the conversation without adding to it. The answer is written out as it comes; no tool runs, and Claude never sees any of it unless you press **Put in the message box** and send that. Opened from a note, it shows the note on top and answers about it. It is this mod's own pane: a mod cannot start the desktop app's built-in side chat. The app takes `/btw` only from its own message box, on your Enter; sent by a mod it is refused. It ends as that one does: closing the pane stops an answer still being written and ends the chat, and **Reopen the last side chat** in an empty one brings it back. It is empty again after `/clear`, or in the next session.
 
 It runs on the session's model at low effort, for a quick answer. On some models a change of effort makes the first question read the whole conversation anew instead of from the prompt cache; if yours is one, pick **Auto** for it in the Models tab.
 
@@ -347,7 +347,7 @@ For a computer that gives out passwordless sudo for a time, as a file in `/etc/s
 { "sudo": { "grant": "/etc/sudoers.d/example-grant", "timer": "example-grant.timer" } }
 ```
 
-(`~/.claude/mels-better-claude.json` and `~/.claude/mel-progress.json`, its old names, are still read, in that order.) The footer then says `sudo off` (dim), `sudo 1h 24m` (amber, the time left; seconds in the last minute) or `sudo on, no timer` (red: a grant that will not end by itself); the desktop app draws it after the footer's buttons. It looks every 5 s at the file's presence and reads the timer with `systemctl list-timers`; it never runs sudo and cannot grant, extend or revoke. The Sudo status switch in the Desktop tab hides it.
+(`~/.claude/mels-better-claude.json` and `~/.claude/mel-progress.json`, its old names, are still read, in that order.) The footer then says `sudo off` (dim), `sudo 1h 24m` (amber, the time left; seconds in the last minute) or `sudo on, no timer` (red: a grant that will not end by itself); the desktop app shows it in the mod's status line, left of the footer's figures, where the app gives it room and no colour (a grant with no timer has a ⚠). It looks every 5 s at the file's presence and reads the timer with `systemctl list-timers`; it never runs sudo and cannot grant, extend or revoke. The Sudo status switch in the Desktop tab hides it.
 
 ## Coming from mels-better-claude or mel-progress
 

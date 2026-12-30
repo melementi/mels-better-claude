@@ -165,6 +165,23 @@ test('desktop: the card sends, adds, copies, removes, and gives a row to an agen
   await again.unmount()
 })
 
+test('desktop: Side chat leaves the message box and its draft alone, and sends nothing into the conversation', async ($, on) => {
+  engine(on)
+  commands = ['compact']
+  await start($)
+  await end($)
+  const ui = await band($, 'desktop')
+  // a suggestion that is a command is asked about too, not run
+  answer = '/compact'
+  await ui.press({ key: 'next-more' })
+  expect((await ui.find({ key: 'next-1' }))?.props?.label).toBe('/compact')
+  draft = 'half a thought'
+  const [filled, sent] = [fills.length, submits.length]
+  await ui.press({ key: 'next-1-side' })
+  expect([fills.length, submits.length]).toEqual([filled, sent])
+  await ui.unmount()
+})
+
 test('other ideas asks again without the ones seen', async ($, on) => {
   engine(on)
   await start($)

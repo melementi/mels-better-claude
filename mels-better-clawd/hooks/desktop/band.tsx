@@ -18,6 +18,8 @@ import { lastStrip, drawnRows, stripsSvg, sectionSvg, STRIP_STYLE, STRIP_STILL }
 import { liveSource } from './svg-text'
 import { openAgent, openRest } from './open-agent'
 import { openPlan } from './native-pane'
+import { CLOSE } from './look'
+import { APP_SIDE, COLUMN, MARGIN, hug } from './margins'
 import { NO_PLATE, ROW_LABEL, foldChip, FOLD_W, FOLD_H } from './controls'
 
 // The band above the prompt on the desktop and mobile.
@@ -26,6 +28,15 @@ const tick = atom({ plugin: 'mels-better-clawd', key: 'tick' } as const, 0)
 // the footer's figures (hooks/desktop/context-bar.tsx writes them)
 const context = atom({ plugin: 'mels-better-clawd', key: 'context' } as const, null as CtxReading | null)
 const cache = atom({ plugin: 'mels-better-clawd', key: 'cache' } as const, null as CacheFigure | null)
+
+// the desktop's pictures, drawn to fill the width they are given, not to stand in the middle of it. In the hover frame, a
+// page of its own, a track also takes the page's width
+const stretched = (svg: string, isPage = false) =>
+  svg.replace(/^<svg [^>]*>/, open => (isPage ? open.replace(/ width="[^"]*"/, ' width="100%"') : open).replace(/>$/, ' preserveAspectRatio="none">'))
+
+// one row's picture
+const rowPicture = (w: number, h: number, body: string, isDesktop: boolean) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"${isDesktop ? ` viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"` : ''}>${body}</svg>`
 
 // the drawing maps of what no bar or agent holds any more
 export function pruneDesktop(held: ReturnType<typeof heldBy>) {
@@ -48,9 +59,13 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
   const t = $.ui.resolve(e)
   const { Box, Button, Text } = t
   const Svg = 'Svg' in t ? t.Svg : null
-  const total = Math.max(320, (e.props.bodyColumns || 100) * 8)
+  const columns = e.props.bodyColumns || 100
+  // the desktop counts whole columns, so the band is up to a column wider than they say, and drawn into the app's padding
+  const isDesktop = e.surface === 'desktop'
+  const total = Math.max(320, isDesktop ? Math.round((columns + 0.5) * COLUMN + 2 * (APP_SIDE - MARGIN)) : columns * 8)
   // a bar is a line of words (its title, its counts, the share, its buttons) with the track under it, as wide as the
-  // band. Desktop reports ~8 CSS px per column; a few are kept so the picture never runs past the edge
+  // band. The desktop cuts a picture at its box's edge (max-width: 100%), so there it asks for a little more than the
+  // band can have and always ends at the right margin; `stretched` takes up the few px between. Elsewhere it stays short
   await read($, tick)
   // read for their redraws only: a footer figure changing asks the whole session to draw again, and a band that read
   // nothing changed is handed back as it was last drawn. Rebuilt from that very source, a picture starts its glide
@@ -61,9 +76,12 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
   // a bar with agent strips gets a fold chevron before its ✕ (up folds, down shows), in a cell every row keeps so
   // the rows line up; wide enough for the desktop's own button, which a narrower cell squeezes to a dot
   const hasFold = list.some(p => isFoldable(p, now))
-  const trackW = Math.min(1600, total - 12)
+  const trackW = isDesktop ? Math.min(2600, total) : Math.min(1600, total - 12)
+  const pictureW = isDesktop ? Math.ceil(total * 1.05) : trackW
+  const fill = (svg: string, isPage = false) => (isDesktop ? stretched(svg, isPage) : svg)
+  const toEdge = isDesktop ? { right: 0 } : {}
   // a hairline between task bars, so each bar and its agent strips read as one group
-  const divider = `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="1"><rect width="${total}" height="1" fill="#808080" fill-opacity=".22"/></svg>`
+  const divider = rowPicture(total, 1, `<rect width="${total}" height="1" fill="#808080" fill-opacity=".22"/>`, isDesktop)
 
   const bars = (
     <Box flexDirection="column" gap={1}>
@@ -77,7 +95,7 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
         // gliding picture on any longer. Each end on its own, the first one first: a strip's later morph does not
         // hold a glide on. A few ms past the end, so the draw it brings finds it over
         for (const end of [drawn.get(p.id)?.glideUntil ?? 0, ...rows.map(r => r.until)]) if (end > 0) settleBy($, end + 5, now)
-        const hover = liveSource(track.overlay, now)
+        const hover = liveSource(fill(track.overlay, true), now)
         const section = Svg && hasSection(p) ? sectionSvg(p, trackW, now) : null
         const strips = Svg
           ? rows.map((r, i) => {
@@ -87,9 +105,9 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
               const picture = (
                 <Svg
                   key={`strip-${p.id}-${r.key}`}
-                  source={liveSource(`<svg xmlns="http://www.w3.org/2000/svg" width="${trackW}" height="${r.height}">${twinkles() ? STRIP_STYLE : STRIP_STILL}${r.html}</svg>`, now)}
+                  source={liveSource(rowPicture(trackW, r.height, `${twinkles() ? STRIP_STYLE : STRIP_STILL}${r.html}`, isDesktop), now)}
                   alt={stripAlt(p, r.key, now, v?.hidden.length ?? 0)}
-                  width={trackW}
+                  width={pictureW}
                   height={r.height}
                 />
               )
@@ -107,7 +125,7 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
             })
           : []
         const agentsAlt = isFoldable(p, now) ? `; agents: ${(p.agents ?? []).map(a => `${a.title} ${a.state}`).join(', ')}` : ''
-        const line = i > 0 && Svg ? [<Svg key={`div-${p.id}`} source={divider} alt="divider" width={total} height={1} />] : []
+        const line = i > 0 && Svg ? [<Svg key={`div-${p.id}`} source={divider} alt="divider" width={isDesktop ? pictureW : total} height={1} />] : []
         const w = atHead(p)
         const pct = percent(p, now)
         const left = leftLabel(p, now)
@@ -161,32 +179,41 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
                   ) : null}
                 </Box>
               ) : null}
-              <Button key={`close-${p.id}`} plain dimColor label="✕" onPress={() => close(p.id)} />
+              {isDesktop ? (
+                // a Box in it makes the button as big as what it holds, so the ✕ ends where the bar does
+                <Button key={`close-${p.id}`} plain label="✕" onPress={() => close(p.id)}>
+                  <Box paddingLeft={1.5}>
+                    <Text color={CLOSE}>✕</Text>
+                  </Box>
+                </Button>
+              ) : (
+                <Button key={`close-${p.id}`} plain dimColor label="✕" onPress={() => close(p.id)} />
+              )}
             </Box>
             {Svg ? (
               <Box flexDirection="column" flexShrink={0}>
                 <Box key={`track-${p.id}`}>
-                  <Svg source={liveSource(track.base, now)} alt={alt} width={trackW} height={TRACK_H} />
+                  <Svg source={liveSource(fill(track.base), now)} alt={alt} width={pictureW} height={TRACK_H} />
                   {track.clock ? (
                     // the pill's clock, shown by the desktop's own hover of this keyed Box: the pointer over the frame
                     // below is over the Box too. Under the frame, so the checkpoint tips still take the pointer; not
                     // placed itself, or the desktop would lift it out as a hover card
-                    <Box position="absolute" top={0} left={0}>
-                      <Box display="none" hover={{ display: 'flex' }}>
-                        <Svg source={liveSource(track.clock, now)} alt={`${jobTitle(p)} has run for ${elapsed(now - p.startedAt)}`} width={trackW} height={TRACK_H} />
+                    <Box position="absolute" top={0} left={0} {...toEdge}>
+                      <Box display="none" {...(isDesktop ? { width: '100%' as const } : {})} hover={{ display: 'flex' }}>
+                        <Svg source={liveSource(fill(track.clock), now)} alt={`${jobTitle(p)} has run for ${elapsed(now - p.startedAt)}`} width={pictureW} height={TRACK_H} />
                       </Box>
                     </Box>
                   ) : null}
-                  <Box position="absolute" top={0} left={0}>
-                    <Svg source={hover} alt={timesAlt(p)} width={trackW} height={TRACK_H} isInteractive />
+                  <Box position="absolute" top={0} left={0} {...toEdge}>
+                    <Svg source={hover} alt={timesAlt(p)} width={pictureW} height={TRACK_H} isInteractive />
                   </Box>
                 </Box>
                 {section ? (
                   <Svg
                     key={`section-${p.id}`}
-                    source={`<svg xmlns="http://www.w3.org/2000/svg" width="${trackW}" height="${section.height}">${STRIP_STILL}${section.html}</svg>`}
+                    source={rowPicture(trackW, section.height, `${STRIP_STILL}${section.html}`, isDesktop)}
                     alt={`now: ${nowText(p)}`}
-                    width={trackW}
+                    width={pictureW}
                     height={section.height}
                   />
                 ) : null}
@@ -207,14 +234,18 @@ export async function drawDesktopBand($: EngineInterface, e: RenderInput<'AboveP
       })}
     </Box>
   )
-  const below = await next(e)
-  return below || card ? (
-    <Box flexDirection="column" gap={hasContent(below) || card ? 1 : 0}>
-      {bars}
-      {card}
-      {below}
-    </Box>
-  ) : (
-    bars
-  )
+  const under = await next(e)
+  // an empty drawing is left out on the desktop: it would only add room under the band
+  const below = !isDesktop || hasContent(under, true) ? under : null
+  const all =
+    below || card ? (
+      <Box flexDirection="column" gap={card || hasContent(below, isDesktop) ? 1 : 0}>
+        {bars}
+        {card}
+        {below}
+      </Box>
+    ) : (
+      bars
+    )
+  return hug($, e, all, true)
 }

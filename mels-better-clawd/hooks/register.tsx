@@ -29,6 +29,7 @@ import { startNotes, loadView, noteStep, foldNotes, drawToolUse, drawToolResult,
 import { DESKTOP_TUNING, lowerSideChat } from './desktop/defaults'
 import { showBackdrop, appShade, drawBackdrop, holdTheme } from './desktop/view-hooks'
 import { pruneDesktop, drawDesktopBand } from './desktop/band'
+import { hug } from './desktop/margins'
 import { refreshContext, desktopSecond, measured, drawContextPane, paneClosed, settleCount, CONTEXT_PANE, drawDesktopFooter } from './desktop/context-bar'
 import { drawDesktopSettings, appSections, backdropSections, desktopOnlyRows, hasLists } from './desktop/settings'
 import { appPage, backdropPage, claudePage, modelPage, progressPage } from './desktop/settings-cards'
@@ -336,7 +337,7 @@ export const register: Register = (on, options) => {
     return done
   })
 
-  // the footer's row: the prompt cache, the context figure, the ⚙ and sudo
+  // the footer's row: the prompt cache, the context figure, the ⚙ and, on mobile, sudo
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     return e.surface === 'terminal' ? next(e) : drawDesktopFooter($, e, next, () => openSettings($, e.surface === 'desktop' ? 18 : 16))
   })
@@ -374,7 +375,7 @@ export const register: Register = (on, options) => {
     const isFoldable = (p: Plan, now: number) => profile.agents && canFold(p, now, stripBudget(list.length))
     const card = await cardAbove($, e, () => renderNote($, e, live.isKnowOn), false, e.surface === 'desktop' ? (held, columns, act) => drawNextCard($, e, held, columns, act) : undefined)
     if (list.length === 0 || !profile.bars || e.props.hasSurvey || !(await read($, isOpen))) {
-      return drawCardAlone($, e, next, card)
+      return card ? hug($, e, await drawCardAlone($, e, next, card, e.surface === 'desktop'), false) : next(e)
     }
     return drawDesktopBand($, e, next, { list, card, rowsOf, isFoldable, close: (id: string) => closeBar($, id) })
   })

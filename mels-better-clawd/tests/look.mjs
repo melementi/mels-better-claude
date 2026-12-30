@@ -58,7 +58,9 @@ function dom(n) {
   if (Array.isArray(n)) return n.map(dom).join('')
   if (typeof n !== 'object') return esc(n)
   const p = n.props, kids = () => dom(n.children)
-  if (n.type === 'Svg') return `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(p.source)}" width="${p.width}" height="${p.height}" style="display:block">`
+  // as the desktop: cut at the box's edge, and a drawing with a hover layer in a frame
+  if (n.type === 'Svg' && p.isInteractive) return `<iframe sandbox="" srcdoc="${esc(p.source)}" style="display:block;border:0;max-width:100%;width:${p.width}px;height:${p.height}px"></iframe>`
+  if (n.type === 'Svg') return `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(p.source)}" width="${p.width}" height="${p.height}" style="display:block;max-width:100%">`
   if (n.type === 'Text') return `<span style="${p.color ? `color:${p.color};` : ''}${p.dimColor ? 'opacity:.6;' : ''}white-space:pre;overflow:hidden;text-overflow:ellipsis;min-width:0">${kids()}</span>`
   if (n.type === 'Button') return `<button style="all:unset;font:inherit;padding:0 6px;opacity:.6;white-space:pre;overflow:hidden;text-overflow:ellipsis;max-width:100%;box-sizing:border-box">${esc(p.label)}</button>`
   if (p.display === 'none') return ''
@@ -66,10 +68,12 @@ function dom(n) {
   return `<div style="display:flex;min-width:0;${abs}flex-direction:${p.flexDirection ?? 'row'};gap:${px(p.gap ?? 0)};${p.flexGrow ? 'flex-grow:1;' : ''}${p.flexShrink === 0 ? 'flex-shrink:0;' : ''}${p.width ? `width:${px(p.width)};` : ''}align-items:${p.alignItems ?? 'stretch'};justify-content:${p.justifyContent ?? 'flex-start'}">${kids()}</div>`
 }
 let html = ''
+// a band as the desktop has it: whole columns of 8.4 px, and most of one more
+const bandPx = cols => Math.round((cols + 0.9) * 8.4)
 const IS_LIGHT = process.env.LIGHT === '1'
 if (IS_LIGHT) globalThis.THEME = 'light'
 for (const [name, make] of Object.entries({ busy, batch, ended, asking })) {
   const E = await make()
-  for (const cols of name === 'busy' ? [84, 130, 50] : [84]) html += `<h4>${name}, desktop ${cols * 8} px</h4><div class="d" style="width:${cols * 8}px">${dom(await E.tree('desktop', cols))}</div>`
+  for (const cols of name === 'busy' ? [84, 130, 50] : [84]) html += `<h4>${name}, desktop ${bandPx(cols)} px</h4><div class="d" style="width:${bandPx(cols)}px">${dom(await E.tree('desktop', cols))}</div>`
 }
 fs.writeFileSync('look.html', `<!doctype html><html style="color-scheme:${IS_LIGHT ? 'light' : 'dark'}"><head><meta charset="utf-8"><style>body{background:${IS_LIGHT ? '#fff' : '#1f1e1d'};color:${IS_LIGHT ? '#222' : '#eee'};padding:10px}h4{font:11px sans-serif;opacity:.5;margin:14px 0 4px}.d{font:13px 'Segoe UI',system-ui,sans-serif;outline:1px dashed #8883}</style></head><body>${html}</body></html>`)

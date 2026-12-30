@@ -17,12 +17,13 @@ export async function cardAbove($: EngineInterface, e: RenderInput<'AbovePrompt'
 }
 
 // with no bars to draw: the card alone, over what is drawn beneath
-export async function drawCardAlone($: EngineInterface, e: RenderInput<'AbovePrompt'>, next: (e: RenderInput<'AbovePrompt'>) => Promise<RenderElement>, card: RenderElement | null) {
+export async function drawCardAlone($: EngineInterface, e: RenderInput<'AbovePrompt'>, next: (e: RenderInput<'AbovePrompt'>) => Promise<RenderElement>, card: RenderElement | null, isApp = false) {
   if (!card) return next(e)
   const { Box } = $.ui.resolve(e)
   const under = await next(e)
-  return under ? (
-    <Box flexDirection="column" gap={hasContent(under) ? 1 : 0}>
+  // an empty drawing is left out: the desktop app gives a card with buttons room below it for anything that follows
+  return hasContent(under, isApp) ? (
+    <Box flexDirection="column" gap={1}>
       {card}
       {under}
     </Box>

@@ -123,11 +123,27 @@ async function openContextPane($: EngineInterface) {
   return opened
 }
 
-// the footer's row on the desktop and mobile: the prompt cache, the context chip, the ⚙ and sudo
+// sudo on the desktop. The app cuts the footer's row at 24 digits' width whatever the window's, which the cache, the
+// context and the ⚙ fill, so there sudo stands in the mod's status line: just left of them, with room of its own. It has
+// no colours, so a grant that never ends by itself wears a sign
+// null: nothing said yet, so the first text goes out whatever it is and takes the place of one left by a reload
+// a session begins with no status line, so the text belongs to the session it was said in
+let sudoSaid: { text: string | undefined; session: string } | null = null
+async function saySudo($: EngineInterface) {
+  const root = (await profileOf($, 'app')).sudo ? sudoFigure(await readSudo($)) : null
+  const text = root ? `${root.color === 'error' ? '⚠\uFE0E ' : ''}${root.text}` : undefined
+  const session = await $.session.id().catch(() => '')
+  if (sudoSaid !== null && text === sudoSaid.text && session === sudoSaid.session) return
+  sudoSaid = { text, session }
+  $.ui.status(text)
+}
+
+// the footer's row on the desktop and mobile: the prompt cache, the context chip and the ⚙; on mobile sudo too
 export async function drawDesktopFooter($: EngineInterface, e: RenderInput<'SessionMode'>, next: Next<'ui.render', RenderInput<'SessionMode'>>, open: () => Promise<unknown>) {
   await read($, prefs)
   const profile = await profileOf($, 'app')
-  const root = profile.sudo ? sudoFigure(await readSudo($)) : null
+  if (e.surface === 'desktop') desk.isFooterDrawn = true
+  const root = profile.sudo && e.surface !== 'desktop' ? sudoFigure(await readSudo($)) : null
   const { Box, Button, Text } = $.ui.resolve(e)
   // other mods add their labels to modes beneath us; keep them
   const below = await next(e)
@@ -179,6 +195,7 @@ export async function desktopSecond($: EngineInterface) {
     await refreshContext($).catch(() => {})
   }
   if (desk.isCacheDrawn) await syncCache($, at).catch(() => {})
+  if (desk.isFooterDrawn) await saySudo($).catch(() => {})
 }
 
 // the engine measured the session after a turn: its context reading is the latest (a plain read on the tick catches the long turns)

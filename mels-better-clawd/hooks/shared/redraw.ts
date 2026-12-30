@@ -28,13 +28,16 @@ export function settleBy($: EngineInterface, at: number, now: number) {
 // does, and stays under the bars (issue #15)
 type Drawn = { type?: string; props?: Record<string, unknown>; children?: unknown[] } | string | null | undefined
 
-export const hasContent = (n: unknown): boolean => {
+// in the app the engine's own part of the band (type 'engine') is an empty place, there even when no mod draws below:
+// counted as content it left the band 10 px taller at the bottom than at the top
+export const hasContent = (n: unknown, isApp = false): boolean => {
   if (n === null || n === undefined || n === false) return false
   if (typeof n === 'string') return n.trim() !== ''
-  if (Array.isArray(n)) return n.some(hasContent)
+  if (Array.isArray(n)) return n.some(x => hasContent(x, isApp))
   const el = n as Exclude<Drawn, string | null | undefined>
+  if (isApp && el.type === 'engine') return false
   const props = el.props ?? {}
   if (el.type === 'Box' && (props.borderStyle || props.backgroundColor || Number(props.height) > 0 || Number(props.minHeight) > 0)) return true
-  if (el.type === 'Box' || el.type === 'Text' || el.type === undefined) return (el.children ?? []).some(hasContent)
+  if (el.type === 'Box' || el.type === 'Text' || el.type === undefined) return (el.children ?? []).some(x => hasContent(x, isApp))
   return true
 }

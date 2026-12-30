@@ -9,7 +9,8 @@ import { openSide } from '../shared/side-chat'
 import { tuned } from '../shared/tuned'
 import { asTopics, explainPrompt, isDue, isRepeat, lookPrompt, newWatch, parseNote, surfacesAllow, withTopic } from './should-know'
 import { cleanPage } from '../shared/next-steps'
-import { CARD } from './look'
+import { CARD, CLOSE } from './look'
+import { CARD_MARGINS } from './margins'
 import type { Watch } from './should-know'
 import { UPDATE_PLAN_TOOL, WRAP_UP_TOOL } from '../shared/tasklist'
 import type { KnowNote, KnowPage } from '../../types'
@@ -151,12 +152,20 @@ export async function renderNote($: EngineInterface, e: Drawing, isOn: boolean) 
   const page = held?.note === note.text ? held : null
   const isOpen = page !== null && page.isFolded !== true
   return (
-    <Box key="know" {...CARD} gap="xs">
+    <Box key="know" {...CARD} {...(e.surface === 'desktop' ? CARD_MARGINS : {})} gap="xs">
       <Box flexDirection="row" alignItems="center" gap={1}>
         <Text size="footnote" weight="semibold" color={note.tag === 'Heads up' ? 'warning' : 'suggestion'}>{note.tag}</Text>
         <Box flexGrow={1} />
         <Button key="know-known" plain dimColor label="Knew this" onPress={() => void keepTopic($, KNOWN, note.text).then(() => hideNote($)).catch(fail)} />
-        <Button key="know-away" plain dimColor label="Dismiss" onPress={() => void hideNote($).catch(fail)} />
+        {e.surface === 'desktop' ? (
+          <Button key="know-away" plain label="Dismiss" onPress={() => void hideNote($).catch(fail)}>
+            <Box paddingLeft={1}>
+              <Text color={CLOSE}>Dismiss</Text>
+            </Box>
+          </Button>
+        ) : (
+          <Button key="know-away" plain dimColor label="Dismiss" onPress={() => void hideNote($).catch(fail)} />
+        )}
       </Box>
       <Text wrap="wrap">{note.text}</Text>
       {isOpen && page.state === 'ready' ? (

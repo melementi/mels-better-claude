@@ -88,8 +88,9 @@ async function appendSuggestion($: EngineInterface, text: string): Promise<boole
 }
 
 
-// an agent of its own in the background: it knows nothing of the conversation, so the latest of it goes along
-async function giveToAgent($: EngineInterface, text: string): Promise<string> {
+// an agent of its own in the background: it knows nothing of the conversation, so the latest of it goes along. Its id, or
+// why none started
+async function giveToAgent($: EngineInterface, text: string): Promise<{ why: string; agentId?: string }> {
   const { model } = tuned().duties.agent
   const talk = await recentTalk($, 12_000)
   const prompt = [
@@ -99,7 +100,7 @@ async function giveToAgent($: EngineInterface, text: string): Promise<string> {
     'Another agent may be at work in the same folder: keep to this task and leave unrelated files alone. Do not commit, push, publish or delete anything unless the task says so. End with a short report of what you did or found.',
   ].join('\n')
   const started = await $.agent.spawn({ prompt, description: text.slice(0, 60), ...(model === 'session' ? {} : { model }) })
-  return 'deny' in started && started.deny !== undefined ? String(started.deny) : ''
+  return 'deny' in started && started.deny !== undefined ? { why: String(started.deny) || 'refused' } : { why: '', agentId: started.agentId }
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(1, n - 1))}…` : s)
@@ -110,9 +111,13 @@ export type Card = { items: readonly Suggestion[]; open?: string; isBusy?: boole
 
 type Press = { surface: RenderSurface }
 
+// the suggestions being given to an agent: the card is drawn anew while one starts, and a second press would start two
+const giving = new Set<string>()
+
 // what each button of the card does, however the card is drawn. The words are a model's, shaped by whatever it read, so none
 // goes out that the row does not show whole (isShown), and a command goes to the box, where the person runs it
-export function cardPresses($: EngineInterface, act: CardActions, isShown: (text: string) => boolean) {
+// `showAgent` puts a started agent on the screen, where the surface can: true when something opened
+export function cardPresses($: EngineInterface, act: CardActions, isShown: (text: string) => boolean, showAgent?: (agentId: string) => Promise<boolean>) {
   const toast = (text: string) => Promise.resolve($.ui.toast(text)).catch(() => {})
   const draft = async (text: string) => {
     if (await draftSuggestion($, text)) await act.away()
@@ -142,9 +147,20 @@ export function cardPresses($: EngineInterface, act: CardActions, isShown: (text
   }
   const agent = async (text: string) => {
     if (!isShown(text)) return showFirst(text)
-    const why = await giveToAgent($, text).catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
+    if (giving.has(text)) return
+    giving.add(text)
+    try {
+      await give(text)
+    } finally {
+      giving.delete(text)
+    }
+  }
+  const give = async (text: string) => {
+    const { why, agentId } = await giveToAgent($, text).catch((err: unknown) => ({ why: (err instanceof Error ? err.message : String(err)) || 'failed', agentId: undefined }))
+    // before anything else is written: the app opens it only as the answer to this press
+    const isOpen = why === '' && agentId !== undefined && showAgent !== undefined && (await showAgent(agentId).catch(() => false))
     if (why === '') await act.drop(text)
-    await toast(why === '' ? 'An agent is on it. Its report comes in its own pane.' : `No agent started: ${why.slice(0, 80)}`)
+    if (!isOpen) await toast(why === '' ? 'An agent is on it. Its report comes in its own pane.' : `No agent started: ${why.slice(0, 80)}`)
   }
   const copy = async (text: string, press: Press) => {
     const r = await $.ui.copy({ text, surface: press.surface })

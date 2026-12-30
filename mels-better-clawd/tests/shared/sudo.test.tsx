@@ -55,10 +55,10 @@ function engine(on: On, hasTool = true, files?: { present: readonly string[]; lo
   })
 }
 type Slot = 'SessionMode' | 'PromptHint'
-// on both screens the figure is first in the footer row; nothing is left on the hint line
+// the figure is first in the footer row (of the app mod on mobile: its desktop has it in the status line, sudo-status.test.tsx); nothing is left on the hint line
 const footer = async ($: Engine, surface: 'terminal' | 'desktop', component: Slot = 'SessionMode') => {
   const props = component === 'SessionMode' ? { modes: [] } : { isDraft: false, isWorking: false, hint: '' }
-  const ui = await $.ui.mount({ plugin: 'mels-better-clawd', surface, component, props, viewport: { columns: 120, rows: 40, isFullscreen: true } } as never)
+  const ui = await $.ui.mount({ plugin: 'mels-better-clawd', surface: surface === 'desktop' ? 'mobile' : surface, component, props, viewport: { columns: 120, rows: 40, isFullscreen: true } } as never)
   const hit = (await ui.findAll({ type: 'Text' })).find(t => String(t.text ?? '').startsWith('sudo'))
   await ui.unmount()
   return hit ? `${String(hit.text)}|${String(hit.props.color ?? 'dim')}` : null

@@ -20,9 +20,8 @@ export const foldChip = (isFolded: boolean) =>
   `<path d="${isFolded ? 'm6 9 6 6 6-6' : 'm18 15-6-6-6 6'}"/></g></svg>`
 
 // the desktop's controls, drawn as Claude Desktop's own settings draw them and following its theme: a Button's label is
-// text only, so the picture sits under a Button that takes the presses (the fold chip's way). The desktop draws a
-// Button's label alone, never its children, so the label is what is widened, with figure spaces: a run of plain ones
-// collapses to one, and a press then lands at the centre only
+// text only, so the picture sits under a Button that takes the presses (the fold chip's way). The label is
+// what is widened, with figure spaces: a run of plain ones collapses to one, and a press then lands at the centre only
 // the plain Button's own hover plate, cleared: the desktop writes a Button's hover, under its keyed Box, as !important
 // rules on the button itself, a raw colour only as hex or rgb(); a dim label still brightens under the pointer
 export const NO_PLATE = { backgroundColor: '#0000' }

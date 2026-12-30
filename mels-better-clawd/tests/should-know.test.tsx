@@ -1,4 +1,5 @@
 import type { On } from 'claude-code'
+import { CARD_MARGINS } from '../hooks/desktop/margins'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
@@ -272,6 +273,16 @@ test('a reload while the explanation is written leaves Try again, not a wait wit
   await wait(120)
   expect((await ui.find({ key: 'know-more' }))?.props?.label).toBe('Try again')
   expect(await ui.findAll({ type: 'Markdown' })).toEqual([])
+})
+
+test('the card has the even margins of the desktop', async ($, on) => {
+  engine(on)
+  await start($)
+  await longTurn($)
+  const ui = await band($)
+  const card = await ui.find({ key: 'know' })
+  await ui.unmount()
+  expect(card?.props).toMatchObject(CARD_MARGINS)
 })
 
 test('what was shown and what the person knows goes with the next look', async ($, on) => {

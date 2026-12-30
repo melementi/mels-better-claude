@@ -222,7 +222,8 @@ test('the desktop row Button covers the row and is never wider, or its blank lab
   expect(svg && btn).toBeTruthy()
   const label = String(btn?.props.label ?? '')
   // a figure space is a digit wide (7.8 px at the Button's 14 px, up to 9 in a wide face), with 12 px of padding
-  const width = Number(svg?.props.width)
+  // the drawing's own width: the element asks for more, and the desktop cuts it at the band's edge
+  const width = Number(/^<svg [^>]*?width="(\d+)"/.exec(String(svg?.props.source))?.[1])
   expect([...label].length * 9 + 12).toBeLessThanOrEqual(width)
   expect([...label].length * 7.8 + 12).toBeGreaterThan(width * 0.84)
 })

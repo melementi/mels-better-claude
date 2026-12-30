@@ -4,6 +4,9 @@ import { boot, S, st } from './engine.mjs'
 import { file, EXPECTED_STAYS_WIDTHS, three, create, withMachine, pct, labelOf, FIG, unpadded, stateOf, wordsIn, toRgb, luminance, contrast, over, walkAll, streamOf, waveAt, onBeat } from './shared/harness.mjs'
 import shared from './shared/regress-cases.mjs'
 
+// what the desktop's band holds between the two empty Boxes that set its margins (hooks/desktop/margins.tsx)
+const insideHug = t => (t?.props?.key === 'hug' ? t.children[1] : t)
+
 const C = {
   async T16_T17_strips_survive(E) {
     await create(E)
@@ -1213,9 +1216,25 @@ const C = {
     try {
       await create(E)
       const desktop = await E.raw('ui.render', { component: 'AbovePrompt', surface: 'desktop', props: { bodyColumns: 140, hasSurvey: false } })
-      const gapped = [desktop].filter(t => { const last = t?.children?.at(-1); return Number(t?.props?.gap) > 0 && last?.type === 'Box' && (last.children ?? []).length === 0 && Object.keys(last.props ?? {}).length === 0 })
-      const drawn = [desktop].filter(t => (t?.children ?? []).length > 1).length
+      const gapped = [insideHug(desktop)].filter(t => { const last = t?.children?.at(-1); return Number(t?.props?.gap) > 0 && last?.type === 'Box' && (last.children ?? []).length === 0 && Object.keys(last.props ?? {}).length === 0 })
+      const drawn = [desktop].filter(t => JSON.stringify(t ?? '').includes('bar-')).length
       return [`gap over an empty drawing on ${gapped.length} surface(s), bars on ${drawn}`, gapped.length === 0 && drawn === 1]
+    } finally {
+      delete globalThis.BELOW
+    }
+  },
+  async engine_place_below_adds_no_gap(E) {
+    // what the app hands back with no other mod below: its own part of the band, an empty place, alone or in a Box
+    const own = { type: 'engine', ref: 1 }
+    try {
+      await create(E)
+      const left = []
+      for (const tree of [own, { type: 'Box', props: {}, children: [own] }]) {
+        globalThis.BELOW = () => tree
+        const desktop = await E.raw('ui.render', { component: 'AbovePrompt', surface: 'desktop', props: { bodyColumns: 140, hasSurvey: false } })
+        left.push(JSON.stringify(desktop).includes('"engine"') || !JSON.stringify(desktop).includes('bar-'))
+      }
+      return [`left under the bars: ${left}`, left.every(x => !x)]
     } finally {
       delete globalThis.BELOW
     }
@@ -1229,7 +1248,7 @@ const C = {
       for (const [name, props] of [['bordered rule', { key: 'host', borderStyle: 'single', borderTop: true, width: 40 }], ['coloured block', { key: 'host', backgroundColor: 'red', height: 1 }]]) {
         globalThis.BELOW = () => ({ type: 'Box', props, children: [] })
         const desktop = await E.raw('ui.render', { component: 'AbovePrompt', surface: 'desktop', props: { bodyColumns: 140, hasSurvey: false } })
-        const kept = [desktop].map(t => t?.children?.at(-1)?.props?.key === 'host' && Number(t?.props?.gap) === 1)
+        const kept = [insideHug(desktop)].map(t => t?.children?.at(-1)?.props?.key === 'host' && Number(t?.props?.gap) === 1)
         seen.push([name, ...kept])
       }
     } finally {
