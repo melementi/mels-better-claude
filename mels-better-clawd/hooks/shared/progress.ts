@@ -246,15 +246,18 @@ function guessAtStart(p: Plan, hasSaid: boolean): number {
   const at = progressOf({ id: p.id, title: p.title, kind: p.kind, stages: [{ name: '', steps }], state: 'running', note: null, startedAt: 0, ...(p.model ? { model: p.model } : {}) }, 0, hasSaid)
   return Math.max(1, Math.round((at.left ?? 0) / 1000))
 }
-export function learnt(p: Plan): { jobs: Past[]; agents: Past[]; steps: Past[] } {
+// isKnown: a job learnt already is left out before its two estimates are worked out, as this runs for every bar each second
+export function learnt(p: Plan, isKnown: (i: number, t: string) => boolean = () => false): { jobs: Past[]; agents: Past[]; steps: Past[] } {
   const steps = stepsOf(p)
   // the work before the list was made is in no step, so what the steps said is not held against it
   const s = Math.round((workedMs(p, p.endedAt ?? 0) - (p.lead ?? 0)) / 1000)
   const isJob = isTimed(p) && p.state === 'done' && p.endedAt !== null && steps.length > 1 && s >= LEAST_S
-  const isTrial = isJob && 2 * steps.filter(st => st.said).length >= steps.length
+  const title = isJob ? jobText(p) : ''
+  const isNew = isJob && !isKnown(p.startedAt, title)
+  const isTrial = isNew && 2 * steps.filter(st => st.said).length >= steps.length
   const agents = (p.agents ?? []).filter(a => a.state === 'done' && a.endedAt !== null && !a.hasWaited && a.kind !== 'teammate' && a.kind !== 'remote' && a.endedAt - a.startedAt >= LEAST_S * 1000)
   return {
-    jobs: isJob ? [{ t: jobText(p), s, u: steps.reduce((n, st) => n + stepSeconds(st.title), 0), i: p.startedAt, ...(isTrial ? { o: guessAtStart(p, false), n: guessAtStart(p, true) } : {}) }] : [],
+    jobs: isNew ? [{ t: title, s, u: steps.reduce((n, st) => n + stepSeconds(st.title), 0), i: p.startedAt, ...(isTrial ? { o: guessAtStart(p, false), n: guessAtStart(p, true) } : {}) }] : [],
     steps: isJob ? learntSteps(p) : [],
     agents: agents.map(a => ({ t: a.title, s: Math.round(((a.endedAt ?? 0) - a.startedAt) / 1000), k: familyOf(a.model) ?? '', i: a.startedAt })),
   }

@@ -10,6 +10,7 @@ import { handsOver } from '../../hooks/shared/next-card'
 import { forkPrompt, parseSuggestions } from '../../hooks/shared/next-steps'
 import { SCHEMAS, callHint, itemsOf, masked, readReply, withoutSaid } from '../../hooks/shared/scout'
 import type { Look } from '../../hooks/shared/scout'
+import { learnt } from '../../hooks/shared/progress'
 import { sidePrompt } from '../../hooks/shared/side-chat'
 import { changed } from '../../hooks/shared/tuned'
 import { DEFAULT_TUNING, asTuning, effortOf } from '../../hooks/shared/tuning'
@@ -98,6 +99,16 @@ test('a stored choice of any shape falls back field by field', () => {
   expect([t.pace, t.nextCount, t.flags.learn, t.flags.stepLine]).toEqual(['normal', 5, false, true])
   expect(effortOf(t, 'next')).toEqual({})
   expect(changed(t, { duties: { next: { model: 'opus' } } }).duties.next).toEqual({ model: 'opus', effort: 'auto' })
+})
+
+test('a job learnt already is not worked out again', () => {
+  const step = (title: string, at: number) => ({ title, status: 'done' as const, substeps: [], doneAt: at, workedAt: at })
+  const bar: Plan = { id: 'tasks', title: 'Tasks', kind: 'todo', stages: [{ name: 'Tasks', steps: [step('a', 20_000), step('b', 50_000)] }], state: 'done', note: null, startedAt: 0, endedAt: 50_000 }
+  const all = learnt(bar)
+  expect(all.jobs.length).toBe(1)
+  // the job is known by its start and words; its steps have keys of their own and still come
+  const again = learnt(bar, (i, t) => i === bar.startedAt && t === all.jobs[0]?.t)
+  expect(again).toEqual({ ...all, jobs: [] })
 })
 
 test('secrets stay out: a scheme before the key, quotes with spaces, camel case, known prefixes', () => {

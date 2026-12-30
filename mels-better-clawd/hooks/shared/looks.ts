@@ -129,7 +129,7 @@ const learned = new Set<string>()
 
 export async function syncPast($: EngineInterface, list: readonly Plan[]) {
   if (!tuned().flags.learn) return
-  const all = list.map(learnt)
+  const all = list.map(p => learnt(p, (i, t) => learned.has(`${i} ${t}`)))
   const fresh = (items: Past[]) => items.filter(p => !learned.has(`${p.i} ${p.t}`)).map(p => ({ ...p, t: masked(p.t).slice(0, TEXT_MAX) }))
   const jobs = fresh(all.flatMap(x => x.jobs))
   const steps = fresh(all.flatMap(x => x.steps))
