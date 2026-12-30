@@ -53,6 +53,12 @@ export const DEFAULT_TUNING: Tuning = {
     // the terminal mod's: Claude is asked to list its steps, and a job without a list has a line
     listSteps: true,
     shortLine: true,
+    // diagrams and images are drawn, in a local Windows session too
+    visuals: true,
+    visualsLocal: true,
+    // Claude is asked for short replies; long ones are folded on screen
+    shortReplies: true,
+    foldReplies: false,
   },
 }
 export type Flag = keyof Tuning['flags']

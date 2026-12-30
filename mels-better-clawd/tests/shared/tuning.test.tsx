@@ -111,6 +111,12 @@ test('a job learnt already is not worked out again', () => {
   expect(again).toEqual({ ...all, jobs: [] })
 })
 
+test("the terminal mod's flags for pictures and short replies are stored, each with its default", () => {
+  const { visuals, visualsLocal, shortReplies, foldReplies } = asTuning(undefined).flags
+  expect([visuals, visualsLocal, shortReplies, foldReplies]).toEqual([true, true, true, false])
+  expect(asTuning({ flags: { visuals: false, foldReplies: true } }).flags).toEqual({ ...DEFAULT_TUNING.flags, visuals: false, foldReplies: true })
+})
+
 test('secrets stay out: a scheme before the key, quotes with spaces, camel case, known prefixes', () => {
   for (const s of ['Authorization: token abc123def456', 'password="correct horse battery"', '--secretKey=abc123xyz', 'use ghp_abcdef123456', 'export AWS_SECRET=zz9'])
     expect(masked(s)).not.toMatch(/abc123|horse|battery|abcdef|zz9/)
