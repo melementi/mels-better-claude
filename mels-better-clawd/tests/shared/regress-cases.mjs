@@ -1247,6 +1247,16 @@ export default {
     await E.updatePlan({ agentId: 'ag1', advance: true }, { deny: 'no' })
     return [`after refused calls ${refused} bars; a subagent's lists leave ${kinds}; main bar ${E.steps('session')} "${E.bar('session')?.title}"`, refused === 0 && kinds === 'agents:auto' && E.steps('session') === 'Own:active' && E.bar('session').title === 'Mine']
   },
+  async an_agent_ticks_a_step_of_the_shared_list(E) {
+    // subagents and teammates write the session's task list: their update of a task the main loop made moves the main bar,
+    // one of a task on their own list does not
+    for (const id of ['1', '2']) await E.taskTool('TaskCreate', { subject: `Step ${id}`, description: 'x' }, { task: { id } })
+    await E.spawn('ag1', 'Helper')
+    await E.taskTool('TaskCreate', { agentId: 'ag1', subject: 'Own', description: 'x' }, { task: { id: '2' } })
+    await E.taskTool('TaskUpdate', { agentId: 'ag1', taskId: '1', status: 'completed' })
+    await E.taskTool('TaskUpdate', { agentId: 'ag1', taskId: '2', status: 'completed' })
+    return [E.steps('tasks'), E.steps('tasks') === 'Step 1:done Step 2:pending']
+  },
   async question_after_a_stop_question_chimes_once(E) {
     // a turn ending on "?" sets the bar waiting (one chime); an AskUserQuestion or ExitPlanMode while it waits is about
     // that bar: no second chime, and the person's answer takes the bar back to work (the askedIds branches)

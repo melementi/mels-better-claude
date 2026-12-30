@@ -2,7 +2,7 @@
 import { atom, update, read } from 'claude-code'
 import type { EngineInterface, AgentStatus } from 'claude-code'
 import { NAME } from '../name'
-import { runFields, takeSettled } from './agents'
+import { runFields, takeSettled, readDetails } from './agents'
 import { TASKS_ID, fromTaskTools, unpaused } from './tasklist'
 import { lookOf, isLiveLook } from './rows'
 import { isTimed, stampWork, setPaused, shortLeft } from './progress'
@@ -115,9 +115,16 @@ async function takeOverPlan($: EngineInterface) {
 
 const LEAD_MIN_MS = 3000
 export async function mirrorTasks<R extends { deny?: unknown; isError?: boolean; result?: unknown }>($: EngineInterface, tool: 'TodoWrite' | 'TaskCreate' | 'TaskUpdate', e: { agentId?: string }, ran: R): Promise<R> {
-  if (e.agentId || ran.deny !== undefined || ran.isError === true) return ran
-  const now = await $.clock.now()
+  if (ran.deny !== undefined || ran.isError === true) return ran
   const input = e as Record<string, unknown>
+  if (e.agentId) {
+    // subagents and teammates write the session's task list, so their update of a step is about the main bar's; a step
+    // an agent made is on its own list and stays there
+    if (tool !== 'TaskUpdate') return ran
+    const own = (await readDetails($))[e.agentId]?.list?.stages.flatMap(s => s.steps) ?? []
+    if (own.some(st => st.taskId === String(input.taskId ?? '').trim())) return ran
+  }
+  const now = await $.clock.now()
   // what a step is to do may quote anything, and is kept and shown to Haiku: masked before it is cut
   const about = typeof input.description === 'string' ? { description: masked(input.description.slice(0, 4000)) } : {}
   // a wait still going on is not in that time
