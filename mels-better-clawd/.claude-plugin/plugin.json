@@ -12,7 +12,7 @@
     "doneBarSeconds": {
       "type": "number",
       "title": "Finished bar stays (seconds)",
-      "description": "Seconds a finished bar stays above the prompt while /progress-autoclose is on",
+      "description": "Seconds a finished bar stays above the prompt while /better-clawd-autoclose is on",
       "default": 30,
       "min": 1
     },

@@ -17,18 +17,23 @@ const settingsTab = atom({ plugin: 'mels-better-clawd', key: 'settingsTab' } as 
 // the screen that leads the session, with the settings tab that holds its profile; null with none attached
 type Leading = () => Promise<{ profile: ViewProfile; tab: string } | null>
 
+// The name each command had before still runs it. Where another plugin holds the old name the engine refuses both, so
+// the command is then registered without it
+async function add($: EngineInterface, was: string, command: Parameters<EngineInterface['command']['register']>[0]) {
+  await $.command.register({ ...command, aliases: [was] }).catch(() => $.command.register(command))
+}
+
 export async function registerCommands($: EngineInterface) {
-  await $.command.register({ name: 'progress', description: 'Show or hide the progress bars' })
-  await $.command.register({ name: 'progress-clear', description: 'Remove all progress bars' })
-  await $.command.register({ name: 'progress-agents', description: 'Fold or show the agent strips under the bars' })
-  await $.command.register({ name: 'progress-autoclose', description: 'Turn on or off finished bars leaving on their own' })
+  await add($, 'progress', { name: 'better-clawd', description: 'Show or hide the progress bars' })
+  await add($, 'progress-clear', { name: 'better-clawd-clear', description: 'Remove all progress bars' })
+  await add($, 'progress-agents', { name: 'better-clawd-fold', description: 'Fold or show the agent strips under the bars' })
+  await add($, 'progress-autoclose', { name: 'better-clawd-autoclose', description: 'Turn on or off finished bars leaving on their own' })
   const words = live.tabs.map(([id]) => (id === 'app' ? 'desktop' : id))
   if (live.tabs.some(([id]) => id === 'app')) words.push('backdrop')
-  await $.command.register({ name: 'progress-settings', description: 'Open the display and progress settings', argumentHint: `[${words.join('|')}]` })
-  // /agents is Claude Code's own: ours carry the mel- prefix
+  await add($, 'progress-settings', { name: 'better-clawd-settings', description: 'Open the display and progress settings', argumentHint: `[${words.join('|')}]` })
   await $.command.register({ name: 'side', description: 'Ask about this conversation in a side pane, apart from it', argumentHint: '[question]', immediate: true })
-  await $.command.register({ name: 'mel-agents', description: 'List the agents, numbered' })
-  await $.command.register({ name: 'mel-agent', description: 'Open the side pane of an agent: /mel-agent <n>', argumentHint: '<n>' })
+  await add($, 'mel-agents', { name: 'better-clawd-agents', description: 'List the agents, numbered' })
+  await add($, 'mel-agent', { name: 'better-clawd-agent', description: 'Open the side pane of an agent: /better-clawd-agent <n>', argumentHint: '<n>' })
 }
 
 export async function toggleBars($: EngineInterface, leading: Leading) {
@@ -37,13 +42,13 @@ export async function toggleBars($: EngineInterface, leading: Leading) {
   await update($, isOpen, () => !open)
 
   const lead = await leading()
-  if (!open && lead && !lead.profile.bars) return { text: `Plan bars are off for this screen: turn them on in /progress-settings ${lead.tab}.` }
+  if (!open && lead && !lead.profile.bars) return { text: `Plan bars are off for this screen: turn them on in /better-clawd-settings ${lead.tab}.` }
   return { text: open ? 'Progress bars hidden.' : 'Progress bars shown.' }
 }
 
 export async function foldStrips($: EngineInterface, leading: Leading) {
   const lead = await leading()
-  if (lead && !lead.profile.agents) return { text: `Agent rows are off for this screen: turn them on in /progress-settings ${lead.tab}. /mel-agents lists the agents.` }
+  if (lead && !lead.profile.agents) return { text: `Agent rows are off for this screen: turn them on in /better-clawd-settings ${lead.tab}. /better-clawd-agents lists the agents.` }
   const now = await $.clock.now()
   const list = await read($, plans)
   const foldable = new Set(list.filter(p => canFold(p, now, stripBudget(list.length))).map(p => p.id))
@@ -51,7 +56,7 @@ export async function foldStrips($: EngineInterface, leading: Leading) {
   const isFolding = list.some(p => foldable.has(p.id) && !p.isFolded)
   await update($, plans, all => all.map(p => (foldable.has(p.id) ? { ...p, isFolded: isFolding } : p)))
 
-  return { text: isFolding ? 'Agent strips folded; /progress-agents shows them again.' : 'Agent strips shown.' }
+  return { text: isFolding ? 'Agent strips folded; /better-clawd-fold shows them again.' : 'Agent strips shown.' }
 }
 
 export async function toggleAutoClose($: EngineInterface) {
@@ -60,8 +65,8 @@ export async function toggleAutoClose($: EngineInterface) {
 
   return {
     text: live.isAutoClose
-      ? `Finished bars leave ${s} s after they finish; /progress-autoclose keeps them.`
-      : 'Finished bars stay until closed; /progress-autoclose turns auto-close on.',
+      ? `Finished bars leave ${s} s after they finish; /better-clawd-autoclose keeps them.`
+      : 'Finished bars stay until closed; /better-clawd-autoclose turns auto-close on.',
   }
 }
 
@@ -74,7 +79,7 @@ function tabNamed(word: string): SettingsTab | undefined {
 }
 
 export async function showSettings($: EngineInterface, args: string, open: () => ReturnType<EngineInterface['ui']['open']>) {
-  // /progress-settings models opens that tab; a word that names none keeps the last one
+  // /better-clawd-settings models opens that tab; a word that names none keeps the last one
   const word = args.trim().toLowerCase()
   const named = word === '' ? undefined : tabNamed(word)
   if (named) await update($, settingsTab, () => named)
@@ -86,7 +91,7 @@ export async function showSettings($: EngineInterface, args: string, open: () =>
 }
 
 export async function askAside($: EngineInterface, args: string) {
-  if (!tuned().flags.sideChat) return { text: 'The side chat is off. Turn it on in /progress-settings.' }
+  if (!tuned().flags.sideChat) return { text: 'The side chat is off. Turn it on in /better-clawd-settings.' }
   // the answer is written in the pane: the command does not wait for it
   await openSide($)
   if (args.trim() !== '') $.clock.after(1, () => openSide($, args).catch(() => {}))

@@ -107,7 +107,7 @@ for (const surface of ['desktop', 'mobile'] as const) {
     await clock.advance(1500)
     await tool($, 'a1', 'Glob', 'u2')
     await $.turn.complete({ agentId: 'a1', answer: 'Found 12 files', reason: 'answer', usage: usage(1000, 500, 4000, 100) } as never)
-    await run($, 'mel-agent', '1')
+    await run($, 'better-clawd-agent', '1')
     const text = await paneText($, surface)
     expect(text).toContain('Count files')
     expect(text).toMatch(/Read/)
@@ -126,7 +126,7 @@ test('the pane follows the agent live and stays open after it ends', async ($, o
   answerSpawn(on, ['a1'])
   await start($)
   await spawn($)
-  await run($, 'mel-agent', '1')
+  await run($, 'better-clawd-agent', '1')
   // one drawing of the pane, kept: it is redrawn as the agent works
   const ui = await pane($, 'desktop')
   const shown = async () => (await ui.findAll({ type: 'Text' })).map(t => String(t.text ?? '')).join('\n')
@@ -145,7 +145,7 @@ test('a teammate pane shows the messages', async ($, on) => {
   await start($)
   await spawn($, { name: 'm1' })
   await $.tool.call({ tool: 'SendMessage', to: 'm1', message: 'please check the logs' } as never)
-  await run($, 'mel-agent', '1')
+  await run($, 'better-clawd-agent', '1')
   const text = await paneText($)
   expect(text).toContain('please check the logs')
   expect(text).toMatch(/teammate/)
@@ -163,7 +163,7 @@ test('folded agent still opens', async ($, on) => {
   const ui = await band($, 'desktop')
   expect((await ui.findAll({ type: 'Svg' })).filter(f => /^agent /.test(String(f.props.alt)))).toHaveLength(0)
   await ui.unmount()
-  const r = await run($, 'mel-agent', '1')
+  const r = await run($, 'better-clawd-agent', '1')
   expect(r.text).toMatch(/Count files/)
   expect(opened.at(-1)?.title).toBe('Count files')
   const text = await paneText($)
@@ -178,12 +178,12 @@ test('remote agent shows no-detail line', async ($, on) => {
   await spawn($, { description: 'Remote job', workflow: true, tool_use_id: 'w1' })
   // never listed, no loop of its own: taken as a remote agent after a look is due
   await clock.advance(7000)
-  await run($, 'mel-agent', '1')
+  await run($, 'better-clawd-agent', '1')
   expect(await paneText($)).toContain('No local detail for this agent.')
 })
 
-// two bars: the task list's bar and the agents of another; the number a row carries is the n /mel-agent opens
-test("a row's number is the n that /mel-agent opens, with two bars (desktop)", async ($, on) => {
+// two bars: the task list's bar and the agents of another; the number a row carries is the n /better-clawd-agent opens
+test("a row's number is the n that /better-clawd-agent opens, with two bars (desktop)", async ($, on) => {
   engine(on)
   answerSpawn(on, ['a1', 'a2', 'b1'])
   await start($)
@@ -192,7 +192,7 @@ test("a row's number is the n that /mel-agent opens, with two bars (desktop)", a
   await spawn($, { description: 'Beta' })
   await $.tool.call({ tool: 'TodoWrite', todos: [{ content: 'Second', status: 'in_progress', activeForm: 'Doing second' }] } as never)
   await spawn($, { description: 'Gamma' })
-  const lines = String((await run($, 'mel-agents')).text).split('\n').filter(Boolean)
+  const lines = String((await run($, 'better-clawd-agents')).text).split('\n').filter(Boolean)
   const ui = await band($, 'desktop')
   const drawn: { name: string; n: number }[] = []
   for (const f of await ui.findAll({ type: 'Svg' })) {
@@ -205,7 +205,7 @@ test("a row's number is the n that /mel-agent opens, with two bars (desktop)", a
   expect(drawn.length).toBe(3)
   for (const d of drawn) {
     expect(lines[d.n - 1]).toMatch(new RegExp(`^${d.n}\\. ${d.name}\\b`))
-    await run($, 'mel-agent', String(d.n))
+    await run($, 'better-clawd-agent', String(d.n))
     expect(opened.at(-1)?.title).toBe(d.name)
   }
 })
@@ -234,7 +234,7 @@ test('the pane shows the last 12 calls and counts the earlier ones', async ($, o
   await start($)
   await spawn($)
   for (let i = 0; i < 20; i++) await tool($, 'a1', `Tool${i}`, `u${i}`)
-  await run($, 'mel-agent', '1')
+  await run($, 'better-clawd-agent', '1')
   const text = await paneText($)
   expect(text).toContain('… 8 earlier')
   expect(text).toContain('Tool19')
@@ -250,7 +250,7 @@ test('once done the pane puts the answer before the timeline', async ($, on) => 
   await spawn($)
   await tool($, 'a1', 'Read', 'u1')
   await $.turn.complete({ agentId: 'a1', answer: 'Found 12 files', reason: 'answer', usage: usage(10, 5) } as never)
-  await run($, 'mel-agent', '1')
+  await run($, 'better-clawd-agent', '1')
   const text = await paneText($)
   expect(text.indexOf('Found 12 files')).toBeGreaterThan(-1)
   expect(text.indexOf('Found 12 files')).toBeLessThan(text.indexOf('Timeline'))
@@ -262,7 +262,7 @@ test('a loop heard from a remote agent shows its detail in the pane', async ($, 
   await start($)
   await spawn($, { workflow: { runId: 'w', agentIndex: 0 } })
   await clock.advance(10_000)
-  await run($, 'mel-agent', '1')
+  await run($, 'better-clawd-agent', '1')
   expect(await paneText($)).toContain('No local detail')
   await tool($, 'r1', 'Grep', 'u1')
   const text = await paneText($)

@@ -134,11 +134,11 @@ test('the Claude Code tab offers display settings alone, never a locked or a per
   await ui.unmount()
 })
 
-test('/progress-settings <tab> opens that tab', async ($, on) => {
+test('/better-clawd-settings <tab> opens that tab', async ($, on) => {
   engine(on)
   on('ui.open', () => ({ value: { isPlaced: true } }) as never)
   await start($)
-  await $.command.run({ command: 'progress-settings', args: SURFACE } as never)
+  await $.command.run({ command: 'better-clawd-settings', args: SURFACE } as never)
   const ui = await pane($, SURFACE)
   expect((await ui.findAll({ type: 'Button' })).map(b => String(b.key))).toContain(`${PROFILE}-preset-full`)
   await ui.unmount()

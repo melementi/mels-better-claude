@@ -29,9 +29,9 @@ const start = ($: Engine) => $.session.start({ cwd: '/', surface: 'desktop', isI
 const pane = ($: Engine) =>
   $.ui.mount({ plugin: 'mels-better-clawd', surface: 'desktop', component: 'Pane', requestId: 'settings', props: { title: 'x', isFocused: true, bodyColumns: 100, placement: 'dock' }, viewport: { columns: 120, rows: 40, isFullscreen: true } } as never)
 const keys = async (ui: Awaited<ReturnType<typeof pane>>) => (await ui.findAll({ type: 'Button' })).map(b => String(b.key ?? ''))
-const run = ($: Engine, args: string) => $.command.run({ command: 'progress-settings', args } as never)
+const run = ($: Engine, args: string) => $.command.run({ command: 'better-clawd-settings', args } as never)
 
-test('the window has no Terminal tab and no Pictures switch, and /progress-settings terminal opens Progress', async ($, on) => {
+test('the window has no Terminal tab and no Pictures switch, and /better-clawd-settings terminal opens Progress', async ($, on) => {
   engine(on)
   await start($)
   const ui = await pane($)
@@ -43,7 +43,7 @@ test('the window has no Terminal tab and no Pictures switch, and /progress-setti
   expect((await ui.findAll({ type: 'Text' })).map(t => String(t.text ?? '')).join('|')).toContain('No animations: plain bars and agent rows, a still backdrop')
   expect(after.filter(k => k.startsWith('iui-') || k.startsWith('terminal-'))).toEqual([])
   await ui.unmount()
-  expect(registered.find(c => c.name === 'progress-settings')?.argumentHint).toBe('[progress|models|desktop|claude|backdrop]')
+  expect(registered.find(c => c.name === 'better-clawd-settings')?.argumentHint).toBe('[progress|models|desktop|claude|backdrop]')
 })
 
 test('a desktop choice keeps the stored terminal profile for an older version', async ($, on) => {

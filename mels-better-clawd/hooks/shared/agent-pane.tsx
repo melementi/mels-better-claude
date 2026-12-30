@@ -7,7 +7,7 @@ import { MODEL_WORD, familyOf, modelName } from './models'
 import { elapsed, formatTokens, toolWord } from './rows'
 import type { AgentDetail, AgentRun, Plan, PlanStep } from '../../types'
 
-// The side pane of one agent, the /mel-agents and /mel-agent commands, and the order both number the agents in. The rows of
+// The side pane of one agent, the /better-clawd-agents and /better-clawd-agent commands, and the order both number the agents in. The rows of
 // register.tsx press into openAgentPane; the pane follows the agent's detail record, so it stays live while the agent
 // works and keeps its last data after the agent ends or its strip folds away.
 
@@ -39,7 +39,7 @@ function orderedRuns(bars: readonly Plan[]): AgentRun[] {
   return out
 }
 
-// the number each strip's agent carries, 1 up: the n of /mel-agent n
+// the number each strip's agent carries, 1 up: the n of /better-clawd-agent n
 export function agentNumbers(bars: readonly Plan[]): Map<string, number> {
   return new Map(orderedRuns(bars).map((run, i) => [run.id, i + 1]))
 }
@@ -71,20 +71,20 @@ export async function openAgentPane($: EngineInterface, agentId: string) {
   return $.ui.open({ id: AGENT_PANE, title: d?.name || agentId, rows: 14 })
 }
 
-// "1. Name — status" a line, for /mel-agents
+// "1. Name — status" a line, for /better-clawd-agents
 export async function agentsText($: EngineInterface, bars: readonly Plan[]): Promise<string> {
   const list = await listAgents($, bars)
   if (list.length === 0) return 'No agents yet.'
   return list.map((a, i) => `${i + 1}. ${a.name} — ${a.status}`).join('\n')
 }
 
-// /mel-agent <n>: opens the pane of the n-th agent of /mel-agents
+// /better-clawd-agent <n>: opens the pane of the n-th agent of /better-clawd-agents
 export async function agentCommand($: EngineInterface, bars: readonly Plan[], args: string): Promise<string> {
   const list = await listAgents($, bars)
   const n = Number.parseInt(args.trim(), 10)
-  if (!Number.isInteger(n) || String(n) !== args.trim()) return list.length === 0 ? 'No agents yet. Usage: /mel-agent <n>' : 'Usage: /mel-agent <n> (the number /mel-agents shows)'
+  if (!Number.isInteger(n) || String(n) !== args.trim()) return list.length === 0 ? 'No agents yet. Usage: /better-clawd-agent <n>' : 'Usage: /better-clawd-agent <n> (the number /better-clawd-agents shows)'
   const target = list[n - 1]
-  if (!target) return list.length === 0 ? `No agent ${n}: there are no agents yet.` : `No agent ${n}: /mel-agents lists ${list.length}.`
+  if (!target) return list.length === 0 ? `No agent ${n}: there are no agents yet.` : `No agent ${n}: /better-clawd-agents lists ${list.length}.`
   const opened = await openAgentPane($, target.id).catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
   if (typeof opened === 'string') return `The pane did not open: ${opened}`
   return opened.isPlaced ? `Opened ${target.name}.` : `${target.name} waits for room: ${opened.reason}`
@@ -98,7 +98,7 @@ export async function renderAgentPane($: EngineInterface, e: Parameters<EngineIn
   const id = await read($, paneAgent)
   const { Box, Text } = $.ui.resolve(e)
   const now = await $.clock.now()
-  if (id === null) return <Text dimColor>Press an agent row, or use /mel-agent n.</Text>
+  if (id === null) return <Text dimColor>Press an agent row, or use /better-clawd-agent n.</Text>
   const rec = await readDetails($)
   const d = rec[id]
   const run = bars.flatMap(p => p.agents ?? []).find(a => a.id === id)

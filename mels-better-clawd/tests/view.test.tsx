@@ -70,7 +70,7 @@ test("a theme change turns a pane's page light or dark", async ($, on) => {
   on('agent.spawn', () => ({ agentId: 'a1', model: 'claude-opus-5-6' }) as never)
   await start($, 'desktop')
   await $.agent.spawn({ prompt: 'p', description: 'Count files', subagentType: 'general-purpose' } as never)
-  await $.command.run({ command: 'mel-agent', args: '1' } as never)
+  await $.command.run({ command: 'better-clawd-agent', args: '1' } as never)
   const wordColour = async () => {
     const ui = await $.ui.mount({ plugin: 'mels-better-clawd', surface: 'desktop', component: 'Pane', requestId: 'mels-better-clawd-agent', props: { title: 'x', isFocused: false, bodyColumns: 80, placement: 'dock' } } as never)
     const word = (await ui.findAll({ type: 'Text' })).find(t => String(t.text) === 'opus 5.6')

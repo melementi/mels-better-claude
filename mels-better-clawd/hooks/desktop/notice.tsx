@@ -12,11 +12,11 @@ const OFF = 'noticeOff'
 
 type Install = { step: 'none' | 'busy' | 'done' } | { step: 'failed'; why: string }
 let install: Install = { step: 'none' }
-// The terminal mod registers /progress during its own session.start, which may not be over when this mod's row is
+// The terminal mod registers /better-clawd during its own session.start, which may not be over when this mod's row is
 // first drawn: the row waits for the start. A reload gives session.start again
 let isStarted = false
 // seen once, the terminal mod is taken to be there until this mod reloads: when it alone reloads (an option was set),
-// its /progress is gone for a moment, and a row drawn then would stay
+// its /better-clawd is gone for a moment, and a row drawn then would stay
 let hasSeenCli = false
 // another plugin may hold the name: what is typed then is that plugin's
 let hasCommand = false
@@ -27,12 +27,12 @@ export async function noticeStarted($: EngineInterface) {
   $.ui.invalidate('ui.render')
 }
 
-// /progress is the terminal mod's own once it is installed and on
+// /better-clawd is the terminal mod's own once it is installed and on; /progress in a version from before the new names
 async function hasCli($: EngineInterface) {
   return Promise.resolve()
     .then(() => $.command.list())
     // the name may come with its marketplace (name@marketplace)
-    .then(list => list.some(c => c.name === 'progress' && c.plugin?.split('@')[0] === CLI))
+    .then(list => list.some(c => (c.name === 'better-clawd' || c.name === 'progress') && c.plugin?.split('@')[0] === CLI))
     .catch(() => false)
 }
 
@@ -48,17 +48,17 @@ export async function registerNotice($: EngineInterface, surface: RenderSurface 
   if (surface !== 'terminal') return
   // a name another plugin holds refuses it: the rest of the session's start goes on
   hasCommand = await Promise.resolve()
-    .then(() => $.command.register({ name: 'mel-cli', description: `Install ${CLI}, the bars for the terminal`, argumentHint: '[hide|show]' }))
+    .then(() => $.command.register({ name: 'better-clawd-cli', description: `Install ${CLI}, the bars for the terminal`, argumentHint: '[hide|show]', aliases: ['mel-cli'] }))
     .then(() => true)
     .catch(() => false)
 }
 
-// /mel-cli installs the terminal mod, on every system and where the row's buttons cannot be clicked. hide and show are
+// /better-clawd-cli installs the terminal mod, on every system and where the row's buttons cannot be clicked. hide and show are
 // for the row
-export async function runMelCli($: EngineInterface, e: CommandRunInput, next: Next<'command.run'>) {
+export async function runCliCommand($: EngineInterface, e: CommandRunInput, next: Next<'command.run'>) {
   if (!hasCommand) return next(e)
   const word = e.args.trim().toLowerCase()
-  if (word !== '' && word !== 'hide' && word !== 'show') return { text: `/mel-cli installs ${CLI}. /mel-cli hide hides the row about it, /mel-cli show brings it back.` }
+  if (word !== '' && word !== 'hide' && word !== 'show') return { text: `/better-clawd-cli installs ${CLI}. /better-clawd-cli hide hides the row about it, /better-clawd-cli show brings it back.` }
   if (await hasCli($)) {
     hasSeenCli = true
     return { text: `${CLI} is installed.` }
@@ -70,7 +70,7 @@ export async function runMelCli($: EngineInterface, e: CommandRunInput, next: Ne
   if (word === 'hide') await $.store.set(OFF, true)
   else await $.store.delete(OFF)
   $.ui.invalidate('ui.render')
-  return { text: word === 'hide' ? `The row about ${CLI} is hidden. /mel-cli show brings it back.` : `The row about ${CLI} is shown above the prompt. /mel-cli hide hides it.` }
+  return { text: word === 'hide' ? `The row about ${CLI} is hidden. /better-clawd-cli show brings it back.` : `The row about ${CLI} is shown above the prompt. /better-clawd-cli hide hides it.` }
 }
 
 // from the button or the command, one at a time; the answer is the command's
@@ -105,13 +105,13 @@ export async function renderNotice<E extends RenderInput<'AbovePrompt'>>($: Engi
         <Text wrap="wrap">Installed. Type /reload-plugins</Text>
       ) : !hasClicks ? (
         <Box flexDirection="row" flexWrap="wrap" columnGap={3}>
-          <Text wrap="wrap">{install.step === 'busy' ? 'Installing…' : 'To install, type: /mel-cli'}</Text>
-          <Text wrap="wrap">/mel-cli hide hides this row</Text>
+          <Text wrap="wrap">{install.step === 'busy' ? 'Installing…' : 'To install, type: /better-clawd-cli'}</Text>
+          <Text wrap="wrap">/better-clawd-cli hide hides this row</Text>
         </Box>
       ) : (
         <Box flexDirection="row" gap={2}>
-          <Button key="mel-cli-install" label={install.step === 'busy' ? 'Installing…' : 'Install'} onPress={async () => void (await installCli($))} />
-          <Button key="mel-cli-notnow" label="Not now" onPress={() => pressNotNow($)} />
+          <Button key="better-clawd-cli-install" label={install.step === 'busy' ? 'Installing…' : 'Install'} onPress={async () => void (await installCli($))} />
+          <Button key="better-clawd-cli-notnow" label="Not now" onPress={() => pressNotNow($)} />
         </Box>
       )}
       {install.step === 'failed' ? <Text wrap="wrap">Not installed: {install.why}</Text> : null}

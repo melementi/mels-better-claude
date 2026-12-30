@@ -41,7 +41,7 @@ function engine(on: On, store: Record<string, unknown> = {}) {
   on('command.list', () => ({ value: commands.map(c => ({ description: '', source: 'plugin', ...c })) as never }))
   on('command.register', (_, e) => {
     const { name, description } = e as { name: string; description: string }
-    if (isNameTaken && name === 'mel-cli') throw new Error('the name is taken')
+    if (isNameTaken && name === 'better-clawd-cli') throw new Error('the name is taken')
     registered.push(name)
     described = description.toLowerCase()
     return { value: { command: 'x' } }
@@ -78,7 +78,7 @@ const band = ($: Engine, { surface = 'terminal', columns = 100, isFullscreen = t
   $.ui.mount({ plugin: 'mels-better-clawd', surface, component: 'AbovePrompt', props: { hasSurvey, isCollapsed: false, isWorking: false, maxRows: 40, bodyColumns: columns }, viewport: { columns, rows: 40, isFullscreen } } as never)
 type Ui = Awaited<ReturnType<typeof band>>
 const words = async (ui: Ui) => (await ui.findAll({ type: 'Text' })).map(t => String(t.text ?? '')).join('\n')
-const melCli = async ($: Engine, args = '') => ((await $.command.run({ command: 'mel-cli', args } as never)) as { text?: string }).text
+const cliCommand = async ($: Engine, args = '') => ((await $.command.run({ command: 'better-clawd-cli', args } as never)) as { text?: string }).text
 const buttons = async (ui: Ui) => (await ui.findAll({ type: 'Button' })).map(b => String(b.props?.label))
 async function shown($: Engine, more: Parameters<typeof band>[1] = {}) {
   const ui = await band($, more)
@@ -103,43 +103,43 @@ test('the desktop app and mobile do not get it, nor a survey', async ($, on) => 
   await start($, 'desktop')
   for (const surface of ['desktop', 'mobile'] as const) expect(await shown($, { surface })).not.toContain(SAYS)
   expect(await shown($, { hasSurvey: true })).not.toContain(SAYS)
-  expect(registered).not.toContain('mel-cli')
+  expect(registered).not.toContain('better-clawd-cli')
 })
 
-test('no row when /progress belongs to the terminal mod, one when it is another plugin\'s', async ($, on) => {
+test('no row when /better-clawd belongs to the terminal mod, one when it is another plugin\'s', async ($, on) => {
   engine(on)
   await start($)
-  commands = [{ name: 'progress', plugin: 'mels-better-clawd' }]
+  commands = [{ name: 'better-clawd', plugin: 'mels-better-clawd' }]
   expect(await shown($)).toContain(SAYS)
-  commands = [{ name: 'progress', plugin: 'mels-better-clawd-cli' }]
+  commands = [{ name: 'better-clawd', plugin: 'mels-better-clawd-cli' }]
   expect(await shown($)).not.toContain(SAYS)
 })
 
-test('installed during the session, the row ends and stays away while the terminal mod reloads; taken away, /mel-cli installs it anew', async ($, on) => {
+test('installed during the session, the row ends and stays away while the terminal mod reloads; taken away, /better-clawd-cli installs it anew', async ($, on) => {
   engine(on)
   await start($)
   const ui = await band($)
-  await ui.press({ key: 'mel-cli-install' })
+  await ui.press({ key: 'better-clawd-cli-install' })
   expect(await words(ui)).toContain('Installed. Type /reload-plugins')
   await ui.unmount()
-  commands = [{ name: 'progress', plugin: 'mels-better-clawd-cli' }]
+  commands = [{ name: 'better-clawd', plugin: 'mels-better-clawd-cli' }]
   expect(await shown($)).not.toContain(SAYS)
   commands = []
   expect(await shown($)).not.toContain(SAYS)
-  expect(await melCli($, 'show')).toContain('is shown')
+  expect(await cliCommand($, 'show')).toContain('is shown')
   expect(await shown($)).toBe(SAYS)
-  expect(await melCli($)).toContain('Type /reload-plugins')
+  expect(await cliCommand($)).toContain('Type /reload-plugins')
   expect(ran).toHaveLength(2)
 })
 
 test('the engine may name the plugin with its marketplace', async ($, on) => {
   engine(on)
   await start($)
-  commands = [{ name: 'progress', plugin: 'mels-better-clawd-cli@mel-mods' }]
+  commands = [{ name: 'better-clawd', plugin: 'mels-better-clawd-cli@mel-mods' }]
   expect(await shown($)).not.toContain(SAYS)
 })
 
-test('no row before the session start is over, as the terminal mod registers /progress during its own', async ($, on) => {
+test('no row before the session start is over, as the terminal mod registers /better-clawd during its own', async ($, on) => {
   engine(on)
   expect(await shown($)).not.toContain(SAYS)
   await start($)
@@ -156,38 +156,38 @@ test('what stands under the row is kept below it, a line apart', async ($, on) =
   await ui.unmount()
 })
 
-test('/mel-cli installs the terminal mod, in fullscreen or not, and the row says so', async ($, on) => {
+test('/better-clawd-cli installs the terminal mod, in fullscreen or not, and the row says so', async ($, on) => {
   engine(on)
   await start($)
   expect(described).toContain('install')
-  expect(await melCli($)).toBe('mels-better-clawd-cli is installed. Type /reload-plugins to start it.')
+  expect(await cliCommand($)).toBe('mels-better-clawd-cli is installed. Type /reload-plugins to start it.')
   expect(ran.map(a => a.slice(1))).toEqual([['plugin', 'install', ID, '--json']])
   expect(await shown($, { isFullscreen: false })).toBe(`${SAYS}\nInstalled. Type /reload-plugins`)
   // typed again before the reload: nothing more to install
-  expect(await melCli($)).toContain('Type /reload-plugins')
+  expect(await cliCommand($)).toContain('Type /reload-plugins')
   expect(ran).toHaveLength(1)
   expect(kept.has('noticeOff')).toBe(false)
 })
 
-test('/mel-cli says why it could not install, and can be typed again', async ($, on) => {
+test('/better-clawd-cli says why it could not install, and can be typed again', async ($, on) => {
   engine(on)
   await start($)
   answers.push(async () => ({ exitCode: 1, stdout: '{"ok":false,"message":"no network"}\n', stderr: '' }))
-  expect(await melCli($)).toBe('mels-better-clawd-cli was not installed: no network')
+  expect(await cliCommand($)).toBe('mels-better-clawd-cli was not installed: no network')
   expect(await shown($, { isFullscreen: false })).toContain('Not installed: no network')
-  expect(await melCli($)).toContain('Type /reload-plugins')
+  expect(await cliCommand($)).toContain('Type /reload-plugins')
   expect(ran).toHaveLength(2)
 })
 
-test('/mel-cli typed while the button installs starts no second install', async ($, on) => {
+test('/better-clawd-cli typed while the button installs starts no second install', async ($, on) => {
   engine(on)
   await start($)
   let release = () => {}
   answers.push(() => new Promise(r => (release = () => r({ exitCode: 0, stdout: '{"ok":true}\n', stderr: '' }))))
   const ui = await band($)
-  const first = ui.press({ key: 'mel-cli-install' })
+  const first = ui.press({ key: 'better-clawd-cli-install' })
   await new Promise<void>(r => (globalThis as unknown as { setTimeout: (f: () => void, n: number) => void }).setTimeout(r, 20))
-  expect(await melCli($)).toBe('mels-better-clawd-cli is being installed.')
+  expect(await cliCommand($)).toBe('mels-better-clawd-cli is being installed.')
   expect(await shown($, { isFullscreen: false })).toContain('Installing…')
   release()
   await first
@@ -195,48 +195,48 @@ test('/mel-cli typed while the button installs starts no second install', async 
   await ui.unmount()
 })
 
-test('a /mel-cli that is another plugin\'s installs nothing', async ($, on) => {
+test('a /better-clawd-cli that is another plugin\'s installs nothing', async ($, on) => {
   engine(on)
   isNameTaken = true
   await start($)
-  expect(await melCli($)).toBe('')
+  expect(await cliCommand($)).toBe('')
   expect(ran).toEqual([])
 })
 
-test('/mel-cli hide and show are for the row and install nothing; another word is explained', async ($, on) => {
+test('/better-clawd-cli hide and show are for the row and install nothing; another word is explained', async ($, on) => {
   engine(on)
   await start($)
-  expect(await melCli($, 'hide')).toBe('The row about mels-better-clawd-cli is hidden. /mel-cli show brings it back.')
+  expect(await cliCommand($, 'hide')).toBe('The row about mels-better-clawd-cli is hidden. /better-clawd-cli show brings it back.')
   expect(kept.get('noticeOff')).toBe(true)
   expect(await shown($, { isFullscreen: false })).not.toContain(SAYS)
-  expect(await melCli($, 'hide')).toContain('is hidden')
-  expect(await melCli($, ' Show ')).toBe('The row about mels-better-clawd-cli is shown above the prompt. /mel-cli hide hides it.')
-  expect(await shown($, { isFullscreen: false })).toContain('/mel-cli hide hides this row')
-  expect(await melCli($, 'remove')).toContain('/mel-cli installs mels-better-clawd-cli.')
+  expect(await cliCommand($, 'hide')).toContain('is hidden')
+  expect(await cliCommand($, ' Show ')).toBe('The row about mels-better-clawd-cli is shown above the prompt. /better-clawd-cli hide hides it.')
+  expect(await shown($, { isFullscreen: false })).toContain('/better-clawd-cli hide hides this row')
+  expect(await cliCommand($, 'remove')).toContain('/better-clawd-cli installs mels-better-clawd-cli.')
   expect(ran).toEqual([])
 })
 
-test('Not now hides it for good and /mel-cli show brings it back', async ($, on) => {
+test('Not now hides it for good and /better-clawd-cli show brings it back', async ($, on) => {
   engine(on)
   await start($)
-  expect(registered).toContain('mel-cli')
+  expect(registered).toContain('better-clawd-cli')
   const ui = await band($)
-  await ui.press({ key: 'mel-cli-notnow' })
+  await ui.press({ key: 'better-clawd-cli-notnow' })
   expect(await words(ui)).not.toContain(SAYS)
   await ui.unmount()
   expect(kept.get('noticeOff')).toBe(true)
   await start($)
   expect(await shown($)).not.toContain(SAYS)
-  expect(await melCli($, 'show')).toContain('is shown')
+  expect(await cliCommand($, 'show')).toContain('is shown')
   expect(kept.has('noticeOff')).toBe(false)
   expect(await shown($)).toContain(SAYS)
 })
 
-test('/mel-cli says so when the terminal mod is installed', async ($, on) => {
+test('/better-clawd-cli says so when the terminal mod is installed', async ($, on) => {
   engine(on)
   await start($)
-  commands = [{ name: 'progress', plugin: 'mels-better-clawd-cli' }]
-  expect(await melCli($)).toBe('mels-better-clawd-cli is installed.')
+  commands = [{ name: 'better-clawd', plugin: 'mels-better-clawd-cli' }]
+  expect(await cliCommand($)).toBe('mels-better-clawd-cli is installed.')
   expect(ran).toEqual([])
 })
 
@@ -256,7 +256,7 @@ test('outside fullscreen the row names the command to type', async ($, on) => {
   engine(on)
   await start($)
   const ui = await band($, { isFullscreen: false })
-  expect(await words(ui)).toBe(`${SAYS}\nTo install, type: /mel-cli\n/mel-cli hide hides this row`)
+  expect(await words(ui)).toBe(`${SAYS}\nTo install, type: /better-clawd-cli\n/better-clawd-cli hide hides this row`)
   expect(await buttons(ui)).toEqual([])
   await ui.unmount()
   expect(ran).toEqual([])
@@ -268,11 +268,11 @@ test('drawing the row installs nothing, a press does; a failure shows why and th
   answers.push(async () => ({ exitCode: 1, stdout: '{"ok":false,"message":"no network"}\n', stderr: '' }))
   const ui = await band($)
   expect(ran).toEqual([])
-  await ui.press({ key: 'mel-cli-install' })
+  await ui.press({ key: 'better-clawd-cli-install' })
   expect(ran.map(a => a.slice(1))).toEqual([['plugin', 'install', ID, '--json']])
   expect(await words(ui)).toContain('Not installed: no network')
   expect(await buttons(ui)).toEqual(['Install', 'Not now'])
-  await ui.press({ key: 'mel-cli-install' })
+  await ui.press({ key: 'better-clawd-cli-install' })
   expect(ran).toHaveLength(2)
   expect(await words(ui)).toContain('Installed. Type /reload-plugins')
   expect(await words(ui)).not.toContain('Not installed')
@@ -286,10 +286,10 @@ test('a second press while it runs does nothing', async ($, on) => {
   let release = () => {}
   answers.push(() => new Promise(r => (release = () => r({ exitCode: 0, stdout: '{"ok":true}\n', stderr: '' }))))
   const ui = await band($)
-  const first = ui.press({ key: 'mel-cli-install' })
+  const first = ui.press({ key: 'better-clawd-cli-install' })
   await new Promise<void>(r => (globalThis as unknown as { setTimeout: (f: () => void, n: number) => void }).setTimeout(r, 20))
   expect(await buttons(ui)).toContain('Installing…')
-  await ui.press({ key: 'mel-cli-install' })
+  await ui.press({ key: 'better-clawd-cli-install' })
   release()
   await first
   expect(ran).toHaveLength(1)

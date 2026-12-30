@@ -54,7 +54,7 @@ claude plugin install mels-better-clawd@mel-mods
 
 Inside a `claude` session in a terminal, the same two steps are `/plugin marketplace add melementi/mels-better-clawd` and `/plugin install mels-better-clawd@mel-mods`. The desktop app reads the same settings files, so a plugin installed at user scope is there in its next session. The app's plugins do not run in WSL sessions, and in an SSH session the mod has to be installed on the remote computer.
 
-Then type `/progress-settings` in the app to choose what you see. A new install hides nothing and changes no colours.
+Then type `/better-clawd-settings` in the app to choose what you see. A new install hides nothing and changes no colours.
 
 - To put a picture behind the desktop app, pick a Backdrop on the Desktop tab.
 - To spend fewer tokens, turn switches off (see [What it sends and keeps](#what-it-sends-and-keeps)).
@@ -71,11 +71,11 @@ With both mods installed, each session is run by exactly one of them: the termin
 
 `Terminal bars are now their own mod: mels-better-clawd-cli   [Install]  [Not now]`
 
-- **Install** installs `mels-better-clawd-cli@mel-mods`, then asks you to type `/reload-plugins`. If it fails, the row says why and the button works again. Nothing is installed until you press it or type `/mel-cli`.
-- `/mel-cli` does the same as **Install**, on every system and outside fullscreen too.
-- **Not now** or `/mel-cli hide` hides the row for good. `/mel-cli show` brings it back.
-- A click reaches the buttons in the fullscreen terminal only. Outside it, the row names the commands to type: `/mel-cli` and `/mel-cli hide`.
-- The row is not shown once the terminal mod is installed and on. `/mel-cli` is the only command this mod adds in a terminal.
+- **Install** installs `mels-better-clawd-cli@mel-mods`, then asks you to type `/reload-plugins`. If it fails, the row says why and the button works again. Nothing is installed until you press it or type `/better-clawd-cli`.
+- `/better-clawd-cli` does the same as **Install**, on every system and outside fullscreen too.
+- **Not now** or `/better-clawd-cli hide` hides the row for good. `/better-clawd-cli show` brings it back.
+- A click reaches the buttons in the fullscreen terminal only. Outside it, the row names the commands to type: `/better-clawd-cli` and `/better-clawd-cli hide`.
+- The row is not shown once the terminal mod is installed and on. `/better-clawd-cli` is the only command this mod adds in a terminal.
 
 ## Sessions that move between the terminal and the app
 
@@ -105,7 +105,7 @@ Neither plugin has a version number: every commit on the main branch counts as a
 
 ## Settings
 
-Type `/progress-settings`, or click the ⚙ in the footer (desktop app). A change applies at once and is remembered. The window's original labels come in 35 languages and follow your language setting; newer rows and the other tabs are in English. `/progress-settings <tab>` opens a tab directly: `progress`, `models`, `desktop`, `claude` or `backdrop`.
+Type `/better-clawd-settings`, or click the ⚙ in the footer (desktop app). A change applies at once and is remembered. The window's original labels come in 35 languages and follow your language setting; newer rows and the other tabs are in English. `/better-clawd-settings <tab>` opens a tab directly: `progress`, `models`, `desktop`, `claude` or `backdrop`.
 
 ![The settings window on the Progress tab, with its settings in cards](https://raw.githubusercontent.com/melementi/mels-better-clawd/main/docs/settings.png)
 
@@ -180,7 +180,7 @@ Claude Code's own display and notification settings, written as `/config` writes
 - **Waiting on you.** A bar turns amber (`needs_input`) while `AskUserQuestion` or `ExitPlanMode` waits for you (whichever bar is at work), or when a turn ends on a question; your answer takes it back to work. On a managed computer (managed settings, or a Team or Enterprise login) Claude Code skips the hook that names the agent a permission dialog is for, so an agent's row says that it waits only when no other call could be the one that asks.
 - **Agent rows.** Every subagent and teammate gets one row under the bar it was started under (the mod's own `Agents` bar when no task is open): number, Haiku's title (the call's own name until there is one), its small bar, the tool in use, steps, time and tokens, e.g. `Explore … ~2m … 37% … Grep · 12 steps · 42s · 18k`. On a narrow width the row drops tokens first, then the tool. Teammates of a team sit under one team row and rest grey between their turns. Rows over the band's room collapse into `+N more agents · M done`; on the desktop a click on that line opens the app's Background tasks pane, which lists them all. A finished row folds 5 s after its batch ends; a failed one stays red with `✕` and the word `failed` or `stopped`. An agent that ended without a `turn.complete` (killed, a reload) is settled from `$.agent.list()` every 5 s, so no row stays "running". A workflow agent the list never shows (a remote one) is taken as over only after 30 minutes of silence: no event reaches the mod when a workflow finishes, so its rows wait for that cap (any call, response or turn end of the agent restarts the 30 minutes, and a row whose loop is heard is a normal subagent row). A teammate resting between turns counts as alive: its bar does not auto-close.
 - **A click on an agent row** opens the app's own panel for that agent, where you can follow and stop it. Where the app has none to show (mobile, or an agent it no longer knows), the mod's agent pane opens instead.
-- **Agent pane.** `/mel-agent n` opens the mod's own pane for an agent: task, model and effort, steps, time, tokens, the latest 12 calls of its timeline (older ones are counted), the messages sent to it and the replies that came back, and the start of its answer, which comes first once the agent is done. The pane follows the agent while it works and keeps the last data after the row folds away.
+- **Agent pane.** `/better-clawd-agent n` opens the mod's own pane for an agent: task, model and effort, steps, time, tokens, the latest 12 calls of its timeline (older ones are counted), the messages sent to it and the replies that came back, and the start of its answer, which comes first once the agent is done. The pane follows the agent while it works and keeps the last data after the row folds away.
 - **Sounds.** Two play: a chime when a bar turns amber because it waits for your answer, including when a turn ends on a question (`decision.wav`), and one when a bar finishes (`done.wav`). Nothing plays on an error. The `error` state is reached only by the `Agents` bar, red while a finished batch holds a failed agent, and is silent: an agent's failure is Claude's to handle. Sounds can be turned off in the settings window.
 
 <details>
@@ -201,22 +201,24 @@ While a bar is at work, the list and each agent at work (up to 40) has a small `
 
 | Command | What it does |
 |---|---|
-| `/progress` | Hides or shows the bars. |
-| `/progress-clear` | Removes every bar. |
-| `/progress-agents` | Folds or shows the agent rows (each bar with rows also has a fold button). |
-| `/progress-autoclose` | Turns on, or off again, a finished bar leaving on its own after `doneBarSeconds`. On by default. Off, a finished bar stays until it is closed. |
-| `/progress-settings [tab]` | Opens the [settings window](#settings). |
+| `/better-clawd` | Hides or shows the bars. |
+| `/better-clawd-clear` | Removes every bar. |
+| `/better-clawd-fold` | Folds or shows the agent rows (each bar with rows also has a fold button). |
+| `/better-clawd-autoclose` | Turns on, or off again, a finished bar leaving on its own after `doneBarSeconds`. On by default. Off, a finished bar stays until it is closed. |
+| `/better-clawd-settings [tab]` | Opens the [settings window](#settings). |
 | `/side [question]` | Opens the side chat, and asks the question when there is one. |
-| `/mel-agents` | Lists the agents with the numbers their rows carry. |
-| `/mel-agent n` | Opens the mod's own pane of agent number `n`. |
-| `/mel-cli` | In a terminal session only: installs the [terminal mod](#in-a-terminal). `/mel-cli hide` hides the row about it, `/mel-cli show` brings it back. |
+| `/better-clawd-agents` | Lists the agents with the numbers their rows carry. |
+| `/better-clawd-agent n` | Opens the mod's own pane of agent number `n`. |
+| `/better-clawd-cli` | In a terminal session only: installs the [terminal mod](#in-a-terminal). `/better-clawd-cli hide` hides the row about it, `/better-clawd-cli show` brings it back. |
+
+The names before still work: `/progress`, `/progress-clear`, `/progress-agents` (now `/better-clawd-fold`), `/progress-autoclose`, `/progress-settings`, `/mel-agents`, `/mel-agent` and `/mel-cli`.
 
 ## Options
 
 Set in the plugin's options (`/config`):
 
 - `doneBarSeconds` (default 30): how long a finished bar stays while auto-close is on.
-- `twinkle` (default on): animates the dots of the fill and the agent rows; off, they are drawn still (clocks, glides and status dots still move). To stop those too, use **Performance mode** in `/progress-settings`; the clocks still count.
+- `twinkle` (default on): animates the dots of the fill and the agent rows; off, they are drawn still (clocks, glides and status dots still move). To stop those too, use **Performance mode** in `/better-clawd-settings`; the clocks still count.
 - `minAnswerChars` (default 80): the shortest answer that gets a next-steps card.
 - `suggestSkills` (default on): send the session's slash command names with the next-steps request.
 
@@ -228,7 +230,7 @@ The mod has no server and no telemetry. It adds nothing to the system prompt. It
 
 Its requests go through Claude Code to the same provider as your session, and count toward your usage:
 
-| Request | What is in it | Switch in `/progress-settings` |
+| Request | What is in it | Switch in `/better-clawd-settings` |
 |---|---|---|
 | The looks (on) | Step titles and times, and for steps of the task tools the first 160 characters of what Claude wrote about each; titles and times of like past steps; titles and times of up to three past jobs or six past agents with like words, from any project; for each agent the first 700 characters of its prompt and the first 240 of its latest message; for the latest 8 calls the description, file name, search text or host | Titles and time estimates; A look for each agent leaves out the agents' prompts and messages |
 | You should know (on, desktop) | The conversation itself, from the prompt cache, on the session's model; at most two per long turn | You should know |
@@ -267,7 +269,7 @@ Claude Code's own mod of this name (`cc-plugin-you-should-know@builtin`) shows i
 - **Where.** Only with the desktop app on the session and no terminal attached (a terminal has the built-in notes). Should Claude Code's own notes start to show in the app, turn this one off.
 - **Cost.** Each look is one fork of the conversation, without tools, on the session's model. It reads the conversation from the prompt cache, so it costs about what one more step of the turn does, and it counts toward your usage. The look does not enter the conversation.
 - **Kept.** The last 30 notes shown and the last 30 marked Knew this, as text in the plugin's store on this computer, so they are not repeated.
-- **Setting.** The **You should know** switch in `/progress-settings` on the desktop; on by default.
+- **Setting.** The **You should know** switch in `/better-clawd-settings` on the desktop; on by default.
 
 ## Next steps
 
@@ -294,7 +296,7 @@ Based on next-steps-pretty by Thariq Shihipar (MIT; rebuilt from its README, no 
 
 **Cost, honestly.** Each card is one model call (a fork of your conversation, no tools) that reads the whole conversation back from the prompt cache. It is cheap per call but not free, and it grows with the conversation. Haiku's looks, You should know, the side chat and agents started from the card call a model too. While the card is up its first row replaces the engine's own dim suggestion, which the engine has already generated as a model call of its own; that call is the engine's and this mod cannot turn it off. To stop the card, set Next steps to Off.
 
-**Setting.** In `/progress-settings`: Next steps is Off or On. The default is Off, so no card and no model call; the desktop app has its own next-step box. Options in `/config`: `minAnswerChars` (default 80) and `suggestSkills` (default on; sends the session's slash command names, capped at 6 000 characters, so a suggestion can be a command; off, none are sent).
+**Setting.** In `/better-clawd-settings`: Next steps is Off or On. The default is Off, so no card and no model call; the desktop app has its own next-step box. Options in `/config`: `minAnswerChars` (default 80) and `suggestSkills` (default on; sends the session's slash command names, capped at 6 000 characters, so a suggestion can be a command; off, none are sent).
 
 Suggestions are model text and are cleaned of escape sequences and hidden or control characters before they are drawn or put in the box.
 
@@ -306,7 +308,7 @@ It runs on the session's model at low effort, for a quick answer. On some models
 
 ## Models and effort
 
-The **Models** tab of `/progress-settings` picks a model (Same as this chat, Haiku, Sonnet, Opus, Fable) and an effort (Auto to Max) for each thing the mod asks: the looks, Next steps, You should know, the side chat, and the agents started from the card (a model alone). **Same as this chat** with **Auto** reads the conversation from the prompt cache, so it is often the cheapest for what needs all of it, and it is the only choice that sees all of it: another model gets the latest part as text; on some models another effort makes the first request write that cache anew. **How often** sets the pace of the looks.
+The **Models** tab of `/better-clawd-settings` picks a model (Same as this chat, Haiku, Sonnet, Opus, Fable) and an effort (Auto to Max) for each thing the mod asks: the looks, Next steps, You should know, the side chat, and the agents started from the card (a model alone). **Same as this chat** with **Auto** reads the conversation from the prompt cache, so it is often the cheapest for what needs all of it, and it is the only choice that sees all of it: another model gets the latest part as text; on some models another effort makes the first request write that cache anew. **How often** sets the pace of the looks.
 
 ## Context bar (desktop)
 
@@ -320,7 +322,7 @@ Click either figure to open the **Context** pane:
 
 What it costs: no model call and no usage. The exact counts are the token-count requests `/context` itself makes, which are free and have a rate limit of their own. The chip comes from the engine's own `$.session.usage()` and the `session.measure` event, read again every second while Claude works and every 30 s between turns. The auto-compact window comes from local estimates (about 40 ms), read only while a desktop draws the chip: after a turn, when the model's window changes, and every 15 s (once a minute between turns).
 
-- The **Context bar** row in `/progress-settings` hides the chip; it is on by default.
+- The **Context bar** row in `/better-clawd-settings` hides the chip; it is on by default.
 - If the window size is unknown only the tokens in use show; an agent with no window shows its tokens alone.
 - Desktop app only: mobile does not get it.
 
@@ -328,12 +330,12 @@ What it costs: no model call and no usage. The exact counts are the token-count 
 
 First in the footer stands how long the conversation stays in the prompt cache, as `● 47m` in green, yellow in the last 10 minutes, red in the last 2 (seconds in the last minute), and a dim `○ cold` once it has expired, when your next message pays for the whole conversation again. A cache that lives 5 minutes goes from green to red at 2. It counts down between turns and starts again with each request (`hooks/shared/cache-figure.ts`).
 
-- The **Prompt cache** switch in the Progress tab of `/progress-settings` on the desktop hides it; it is on by default.
+- The **Prompt cache** switch in the Progress tab of `/better-clawd-settings` on the desktop hides it; it is on by default.
 - It comes with the same read as the context figure: no model call, no token cost. It has no count of misses, as the engine tells a mod none.
 
 ## Backdrop (desktop)
 
-A picture behind the desktop app's window, in every session where the mod is installed, local or over SSH. There are 39: Cozy Desk (our own pixel art), and all 38 scenes of Anthropic's theme-examples plugin (25 pictures, 13 of them in a dark and a light version). The default is Off. Open the list with `/progress-settings backdrop`, or the Backdrop row of the Desktop tab; **Use** shows a picture at once, **Off** gives the app its own look back.
+A picture behind the desktop app's window, in every session where the mod is installed, local or over SSH. There are 39: Cozy Desk (our own pixel art), and all 38 scenes of Anthropic's theme-examples plugin (25 pictures, 13 of them in a dark and a light version). The default is Off. Open the list with `/better-clawd-settings backdrop`, or the Backdrop row of the Desktop tab; **Use** shows a picture at once, **Off** gives the app its own look back.
 
 They stand still until you turn on **Animated and interactive** (Desktop tab, or on top of the Backdrop list; off by default). Then nine of the pictures, 18 entries with their dark and light versions, move and answer the pointer: Duck Pond, Falling Sand, Field Lines, Garden Beetles, Koi Pond, Ripple Tank, Sea Sparkle, Semicolony and Star Chart. The other 20 scenes move, and Cozy Desk has no motion. The list says which does what. Motion uses the graphics card while the window shows, and Reduce Motion keeps every picture still. None plays a sound. The app's text follows the picture, so a light one turns the app light. Other open sessions take a new choice when they next start. A phone attached to the session may show it too. One theme stands per session, so another mod that sets one can replace it.
 

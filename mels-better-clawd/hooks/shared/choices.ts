@@ -19,11 +19,11 @@ const nextSteps = atom({ plugin: 'mels-better-clawd', key: 'nextSteps' } as cons
 
 // auto-close is on until the person turns it off: a finished bar stays until it is closed when it is off. On, a finished bar leaves
 // on its own doneStaysMs after it finished, once none of its agents is still at work; a failed bar or one waiting on
-// the person stays until it is closed, since it still asks for attention. /progress-autoclose turns it on and off
+// the person stays until it is closed, since it still asks for attention. /better-clawd-autoclose turns it on and off
 // (kept in the store, so a new session keeps the choice); the seconds are the doneBarSeconds option in /config
 export const AUTOCLOSE = 'autoclose'
 
-// the settings window (the ⚙ in the footer, /progress-settings) turns auto-close, the sounds and the context
+// the settings window (the ⚙ in the footer, /better-clawd-settings) turns auto-close, the sounds and the context
 // figure on and off: each choice is kept in the store, as auto-close always was, and holds at once with no reload. The
 // two options of /config (twinkle, doneBarSeconds) it sets the way the menu does, which reloads the mod
 export const SOUNDS = 'sounds'

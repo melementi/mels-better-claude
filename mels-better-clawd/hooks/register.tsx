@@ -33,7 +33,7 @@ import { hug } from './desktop/margins'
 import { refreshContext, desktopSecond, measured, drawContextPane, paneClosed, settleCount, CONTEXT_PANE, drawDesktopFooter } from './desktop/context-bar'
 import { drawDesktopSettings, appSections, backdropSections, desktopOnlyRows, hasLists } from './desktop/settings'
 import { appPage, backdropPage, claudePage, modelPage, progressPage } from './desktop/settings-cards'
-import { registerNotice, noticeStarted, renderNotice, runMelCli } from './desktop/notice'
+import { registerNotice, noticeStarted, renderNotice, runCliCommand } from './desktop/notice'
 
 const plans = atom({ plugin: 'mels-better-clawd', key: 'plans' } as const, [])
 const isOpen = atom({ plugin: 'mels-better-clawd', key: 'isOpen' } as const, true)
@@ -278,31 +278,31 @@ export const register: Register = (on, options) => {
     return ran
   })
 
-  on('command.run', { command: 'progress' }, ($, e, next) => {
+  on('command.run', { command: 'better-clawd' }, ($, e, next) => {
     if (!live.isRunner) return next(e)
     return toggleBars($, () => leading($))
   })
   // folds every bar's agent strips at once, or shows them all again: the terminal outside fullscreen has no buttons
-  on('command.run', { command: 'progress-agents' }, ($, e, next) => {
+  on('command.run', { command: 'better-clawd-fold' }, ($, e, next) => {
     if (!live.isRunner) return next(e)
     return foldStrips($, () => leading($))
   })
-  on('command.run', { command: 'progress-autoclose' }, ($, e, next) => {
+  on('command.run', { command: 'better-clawd-autoclose' }, ($, e, next) => {
     if (!live.isRunner) return next(e)
     return toggleAutoClose($)
   })
   // the footer's ⚙ opens the same window; the terminal takes clicks only in fullscreen
-  on('command.run', { command: 'progress-settings' }, ($, e, next) => {
+  on('command.run', { command: 'better-clawd-settings' }, ($, e, next) => {
     if (!live.isRunner) return next(e)
     return showSettings($, e.args, async () => openSettings($, await windowRows($)))
   })
 
-  // the agents, numbered as /mel-agent takes them (the numbers their rows carry), and the side pane of one
-  on('command.run', { command: 'mel-agents' }, async ($, e, next) => {
+  // the agents, numbered as /better-clawd-agent takes them (the numbers their rows carry), and the side pane of one
+  on('command.run', { command: 'better-clawd-agents' }, async ($, e, next) => {
     if (!live.isRunner) return next(e)
     return { text: await agentsText($, await read($, plans)) }
   })
-  on('command.run', { command: 'mel-agent' }, async ($, e, next) => {
+  on('command.run', { command: 'better-clawd-agent' }, async ($, e, next) => {
     if (!live.isRunner) return next(e)
     return { text: await agentCommand($, await read($, plans), e.args) }
   })
@@ -316,7 +316,7 @@ export const register: Register = (on, options) => {
   // the agent's pane: follows its record while it works and after it ends
   on('ui.render', { component: 'Pane', requestId: AGENT_PANE }, async ($, e, next) => (e.surface === 'terminal' ? next(e) : renderAgentPane($, e, await read($, plans), await appShade($))))
 
-  on('command.run', { command: 'progress-clear' }, async ($, e, next) => {
+  on('command.run', { command: 'better-clawd-clear' }, async ($, e, next) => {
     if (!live.isRunner) return next(e)
     return clearBars($)
   })
@@ -361,7 +361,7 @@ export const register: Register = (on, options) => {
 
   // first, so outermost: the row stands above whatever else is drawn there
   on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, ($, e, next) => renderNotice($, e, next))
-  on('command.run', { command: 'mel-cli' }, runMelCli)
+  on('command.run', { command: 'better-clawd-cli' }, runCliCommand)
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.surface === 'terminal') return next(e)

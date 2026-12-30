@@ -108,7 +108,7 @@ async function session(disk, now, surface, work = async () => {}, prepare = () =
   return shown
 }
 const oldBar = (title, at) => ({ id: title.toLowerCase(), title, kind: 'plan', state: 'running', note: null, startedAt: at, stages: [{ name: 'One', steps: [{ title: 'A', status: 'done', substeps: [], doneAt: at }, { title: 'B', status: 'active', substeps: [] }] }], agents: [], agentsDoneAt: null })
-const clear = mods => send(mods, 'command.run', { command: 'progress-clear', args: '' })
+const clear = mods => send(mods, 'command.run', { command: 'better-clawd-clear', args: '' })
 const oldStore = (...bars) => new Map([['plans:session-1', JSON.stringify(bars)], ['sounds', 'false']])
 
 // one event through the mods in their order, as the engine chains them
@@ -212,7 +212,7 @@ async function everything(mods) {
   for await (const _ of stream);
   await wait(mods)
   await send(mods, 'turn.complete', { reason: 'answer', answer: 'Done.', turnId: 'x' })
-  for (const name of ['progress', 'progress-agents', 'progress-autoclose', 'progress-settings', 'progress-clear', 'mel-agents', 'mel-agent', 'side']) {
+  for (const name of ['better-clawd', 'better-clawd-fold', 'better-clawd-autoclose', 'better-clawd-settings', 'better-clawd-clear', 'better-clawd-agents', 'better-clawd-agent', 'side']) {
     await send(mods, 'command.run', { command: name, args: '' })
   }
   await wait(mods)
@@ -229,10 +229,10 @@ function assertIdle(mod, where) {
   const extra = [...new Set(mod.log)].filter(c => !allowed.has(c))
   assert.deepEqual(extra, [], `${where}: the idle ${mod.name} mod called`)
   assert.equal(mod.E.secondTimers(), 0, `${where}: the idle ${mod.name} mod runs a timer`)
-  assert.ok([...mod.E.commands].every(c => c === 'mel-cli'), `${where}: the idle ${mod.name} mod registered ${[...mod.E.commands]}`)
+  assert.ok([...mod.E.commands].every(c => c === 'better-clawd-cli'), `${where}: the idle ${mod.name} mod registered ${[...mod.E.commands]}`)
 }
 function assertRuns(mod, where) {
-  assert.ok(mod.E.commands.has('progress'), `${where}: the ${mod.name} mod registered no /progress`)
+  assert.ok(mod.E.commands.has('better-clawd'), `${where}: the ${mod.name} mod registered no /better-clawd`)
   assert.equal(mod.E.secondTimers(), 1, `${where}: the ${mod.name} mod's one-second timers`)
 }
 
@@ -258,8 +258,8 @@ await check('every hook that does not draw stands aside first', () => {
     const hooks = lines.map((line, i) => ({ line, next: lines[i + 1] })).filter(x => /^  on\(/.test(x.line))
     assert.ok(hooks.length > 30, 'the hooks were not found')
     for (const { line, next } of hooks) {
-      // drawing goes by the surface alone; session.start decides; /mel-cli is the desktop mod's in a terminal
-      if (/^  on\('(ui\.render|session\.start)'|command: 'mel-cli'/.test(line)) continue
+      // drawing goes by the surface alone; session.start decides; /better-clawd-cli is the desktop mod's in a terminal
+      if (/^  on\('(ui\.render|session\.start)'|command: 'better-clawd-cli'/.test(line)) continue
       assert.match(next, /^    if \(!live\.isRunner\) return (next\(e\)|yield\* next\(e\))$/, line.trim())
     }
   }
@@ -476,7 +476,7 @@ await check('the terminal mod installed later takes over the desktop mod\'s stor
   assert.deepEqual(JSON.parse(kept.get('moved')), { store: true })
 })
 
-// the CLI mod registers /progress at the end of its start: a row drawn before would stay, as nothing draws it again
+// the CLI mod registers /better-clawd at the end of its start: a row drawn before would stay, as nothing draws it again
 for (const order of [['desktop', 'cli'], ['cli', 'desktop']]) {
   await check(`no notice with both installed, whenever it is drawn, ${order[0]} mod first`, async () => {
     const mods = await Promise.all(order.map(n => load(n)))
@@ -499,13 +499,13 @@ await check('the idle desktop mod shows its notice in a terminal, and its button
   const mods = await Promise.all(['desktop', 'cli'].map(n => load(n)))
   const [desk] = mods
   await start(mods, 'terminal')
-  assert.deepEqual([...desk.E.commands], ['mel-cli'])
-  for (const args of ['hide', 'show']) assert.match((await send(mods, 'command.run', { command: 'mel-cli', args }))?.text ?? '', /^The row about/)
-  // the CLI mod's /progress is in the engine's list here only if the stub says so: it does not, so the row shows
+  assert.deepEqual([...desk.E.commands], ['better-clawd-cli'])
+  for (const args of ['hide', 'show']) assert.match((await send(mods, 'command.run', { command: 'better-clawd-cli', args }))?.text ?? '', /^The row about/)
+  // the CLI mod's /better-clawd is in the engine's list here only if the stub says so: it does not, so the row shows
   const nodes = await desk.E.terminal(120, true)
   desk.log.length = 0
-  assert.ok(await desk.E.press(nodes, 'mel-cli-install', 'terminal'))
-  assert.ok(await desk.E.press(nodes, 'mel-cli-notnow', 'terminal'))
+  assert.ok(await desk.E.press(nodes, 'better-clawd-cli-install', 'terminal'))
+  assert.ok(await desk.E.press(nodes, 'better-clawd-cli-notnow', 'terminal'))
   assertIdle(desk, 'pressing')
   assert.ok(desk.log.includes('process.run'), 'Install ran nothing')
 })

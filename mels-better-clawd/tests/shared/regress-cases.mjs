@@ -159,7 +159,7 @@ export default {
         await F.everyTick()
       }
       const at32 = !!F.bar('t')
-      const off = (await F.command('progress-autoclose')).text
+      const off = (await F.command('better-clawd-autoclose')).text
       return [`shown at 29 s ${at29}, at 32 s ${at32}; command: "${off}"`, at29 && !at32 && /stay until closed/.test(off)]
     } finally {
       delete globalThis.AUTOCLOSE_FRESH
@@ -172,21 +172,21 @@ export default {
     return [`found: ${banned.join(', ') || 'none'}`, banned.length === 0]
   },
   async autoclose_command_turns_leaving_on_and_off(E) {
-    // /progress-autoclose turns auto-close on, and off again; on, a finished bar leaves 30 s after it finished
+    // /better-clawd-autoclose turns auto-close on, and off again; on, a finished bar leaves 30 s after it finished
     const ticks = async n => {
       for (let i = 0; i < n; i++) {
         E.tick(1000)
         await E.everyTick()
       }
     }
-    const on = (await E.command('progress-autoclose')).text
+    const on = (await E.command('better-clawd-autoclose')).text
     await create(E)
     await E.call({ id: 't', state: 'done' })
     await ticks(29)
     const at29 = !!E.bar('t')
     await ticks(2)
     const at31 = !!E.bar('t')
-    const off = (await E.command('progress-autoclose')).text
+    const off = (await E.command('better-clawd-autoclose')).text
     await create(E, 'u')
     await E.call({ id: 'u', state: 'done' })
     await ticks(60)
@@ -197,7 +197,7 @@ export default {
     // the choice is kept in the store, so the next session starts with auto-close on as well
     const kept = new Map()
     const A = await boot(file, kept)
-    await A.command('progress-autoclose')
+    await A.command('better-clawd-autoclose')
     const B = await boot(file, kept)
     await create(B)
     await B.call({ id: 't', state: 'done' })
@@ -237,7 +237,7 @@ export default {
     globalThis.OPTIONS = { doneBarSeconds: 10 }
     try {
       const F = await boot(file)
-      await F.command('progress-autoclose')
+      await F.command('better-clawd-autoclose')
       await create(F)
       await F.call({ id: 't', state: 'done' })
       const ticks = async n => {
@@ -331,7 +331,7 @@ export default {
   },
   async finished_bar_waits_for_its_agents(E) {
     // with auto-close on, a finished bar still waits for its agents
-    await E.command('progress-autoclose')
+    await E.command('better-clawd-autoclose')
     await create(E)
     await E.spawn('ag1', 'Scan tests')
     await E.call({ id: 't', state: 'done' })
@@ -393,7 +393,7 @@ export default {
     return [depths || 'no agents bar', depths === 'C1:0 C2:0']
   },
   async progress_agents_folds_every_bar(E) {
-    const none = await E.command('progress-agents')
+    const none = await E.command('better-clawd-fold')
     await E.turnStart()
     // agents land on the newest open bar: v gets none, u and t one each
     await create(E, 'v', three(), 'Notes')
@@ -401,12 +401,12 @@ export default {
     await E.spawn('a1', 'Scan routes')
     await create(E)
     await E.spawn('a2', 'Read cart store')
-    const a = await E.command('progress-agents')
+    const a = await E.command('better-clawd-fold')
     const folded = E.plans().filter(p => p.isFolded).map(p => p.id).join(',')
     // an agent started on a folded bar keeps it folded
     await E.spawn('a3', 'Third')
     const still = E.bar('t').isFolded === true
-    const b = await E.command('progress-agents')
+    const b = await E.command('better-clawd-fold')
     const shown = E.plans().every(p => !p.isFolded)
     const ok = /No agent strips/.test(none.text) && /folded/.test(a.text) && folded === 'u,t' && still && /shown/.test(b.text) && shown
     return [`${none.text} | ${a.text} [${folded}] | still folded ${still} | ${b.text}`, ok]
@@ -619,7 +619,7 @@ export default {
   },
   async agents_bar_leaves_with_autoclose(E) {
     // with auto-close on, the Agents bar leaves 30 s after its last agent finished, like a finished task bar
-    await E.command('progress-autoclose')
+    await E.command('better-clawd-autoclose')
     await E.spawn('ag1', 'Scan tests')
     await E.spawn('ag2', 'Read docs')
     E.tick(10_000)
@@ -640,7 +640,7 @@ export default {
   async agents_bar_stays_while_a_new_batch_runs(E) {
     // a batch started after the last one finished makes the Agents bar run again, so it does not leave under it, and it
     // leaves 30 s after that batch ends (from #24)
-    await E.command('progress-autoclose')
+    await E.command('better-clawd-autoclose')
     const ticks = async n => {
       for (let i = 0; i < n; i++) {
         E.tick(1000)
@@ -663,7 +663,7 @@ export default {
   async agents_bar_keeps_an_agent_that_lands_as_it_leaves(E) {
     // the clock lets the finished Agents bar go and takes it away a moment later: an agent landing on it in between runs
     // it again, so the bar stays with the agent's strip rather than taking it along for good
-    await E.command('progress-autoclose')
+    await E.command('better-clawd-autoclose')
     await E.spawn('ag1', 'Scan tests')
     await E.turnComplete('ag1')
     for (let i = 0; i < 29; i++) {
@@ -699,7 +699,7 @@ export default {
   },
   // audit persist: B39, B57, B31
   async idle_bars_are_not_saved_again(E) {
-    // a finished bar left alone, or no bars after /progress-clear, leaves the plugin's file on disk alone: it is
+    // a finished bar left alone, or no bars after /better-clawd-clear, leaves the plugin's file on disk alone: it is
     // written when the bars change, not once a second
     const writes = []
     const { set, delete: drop } = E.$.store
@@ -718,7 +718,7 @@ export default {
     await E.everyTick()
     const saved = writes.length
     const done = await idle()
-    await E.command('progress-clear')
+    await E.command('better-clawd-clear')
     await E.everyTick()
     const cleared = await idle()
     return [`writes on the change ${saved}, in 60 s idle: done bar ${done}, after clear ${cleared}`, saved > 0 && done === 0 && cleared === 0]
@@ -1149,22 +1149,22 @@ export default {
     return [`bar ${E.bar('t').state}, stop ${r.block ? 'sent back' : 'passes'}`, E.bar('t').state === 'needs_input' && !r.block]
   },
   async cleared_bars_stay_gone_after_a_reload(E) {
-    // /progress-clear saves at once: a reload of the mod right after it, before the clock's next tick, does not bring
+    // /better-clawd-clear saves at once: a reload of the mod right after it, before the clock's next tick, does not bring
     // the session's saved bars back
     await create(E)
     await create(E, 'u')
     E.tick(1000)
     await E.everyTick()
     const saved = (await E.$.store.get('plans:session-1'))?.length ?? 0
-    await E.command('progress-clear')
+    await E.command('better-clawd-clear')
     await E.reload()
     const back = E.plans().map(p => p.id).join() || 'none'
-    return [`saved ${saved} bars; after /progress-clear and a reload: ${back}`, saved === 2 && back === 'none']
+    return [`saved ${saved} bars; after /better-clawd-clear and a reload: ${back}`, saved === 2 && back === 'none']
   },
   async autoclosed_bar_stays_gone_after_a_reload(E) {
     // a finished bar leaving on its own is saved gone in the same tick: the tick does not save over it the list it read
     // before the bar left, so a reload right after does not bring the bar back
-    await E.command('progress-autoclose')
+    await E.command('better-clawd-autoclose')
     await create(E)
     await E.call({ id: 't', state: 'done' })
     E.tick(1000)
@@ -1340,7 +1340,7 @@ export default {
     const kept = new Map([['past', JSON.stringify({ jobs: [{ t: 'Secret client audit', s: 600, u: 60, i: 1 }], agents: [] })]])
     const A = await boot(file, kept)
     const B = await boot(file, kept)
-    await A.command('progress-settings')
+    await A.command('better-clawd-settings')
     await A.press(await A.pane('settings', A.surface), 'forget-now', A.surface)
     await B.turnStart()
     const items = done => ['Read it', 'Do it'].map(content => ({ content, status: done }))
@@ -1522,7 +1522,7 @@ export default {
       if (end === 'answer') await E.submit()
       else await E.turnComplete()
       seen.push(`${E.bar('session').state} ${took(E.bar('session'))} s`)
-      await E.command('progress-clear')
+      await E.command('better-clawd-clear')
     }
     return [seen.join(', '), seen.join() === 'done 20 s,done 20 s']
   },
@@ -1625,7 +1625,7 @@ export default {
       await E.raw('session.state', { status: 'busy' })
       await run(10)
       seen.push(Math.round(((await E.$.clock.now()) - from - (E.bar('session').pausedMs ?? 0)) / 10_000) * 10)
-      await E.command('progress-clear')
+      await E.command('better-clawd-clear')
     }
     return [seen.join(), seen.join() === '20,20,20,120']
   },

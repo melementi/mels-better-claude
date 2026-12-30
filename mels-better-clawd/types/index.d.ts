@@ -88,7 +88,7 @@ export type Plan = {
   agents?: AgentRun[]
   // when the current batch of agents all finished; their strips fold a few seconds later
   agentsDoneAt?: number | null
-  // the person folded the bar's agent strips away (its ▾ button, /progress-agents); the bar keeps one line
+  // the person folded the bar's agent strips away (its ▾ button, /better-clawd-fold); the bar keeps one line
   isFolded?: boolean
   // the bar's clock: ms it stood still so far, and since when it does now (waiting on the person, between turns)
   pausedMs?: number

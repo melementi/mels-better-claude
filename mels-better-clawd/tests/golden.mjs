@@ -136,7 +136,7 @@ async function held(E) {
 }
 async function folded(E) {
   await busy(E)
-  await run(E, 'progress-agents')
+  await run(E, 'better-clawd-fold')
 }
 
 // ---------- what a scene draws ----------
@@ -175,7 +175,7 @@ const run = async (E, command, args = '') => {
   return reply
 }
 const settings = async (E, c, tab) => {
-  await run(E, 'progress-settings', tab)
+  await run(E, 'better-clawd-settings', tab)
   return openPane(E, c)
 }
 
@@ -414,7 +414,7 @@ async function inCharacters(E, c) {
   E.$.ui.resolve = e => ({ ...resolve(e), Svg: undefined })
   await failed(E)
   const bars = await band(E, c)
-  await run(E, 'progress-agents')
+  await run(E, 'better-clawd-fold')
   return [bars, await band(E, c), await settings(E, c, 'progress')]
 }
 
@@ -459,41 +459,41 @@ async function commands(E, c) {
   E.$.command.register = async command => void registered.push(command)
   await E.sessionStart()
   const tab = 'desktop'
-  await run(E, 'progress')
-  await run(E, 'progress-agents')
-  await run(E, 'mel-agents')
-  await run(E, 'mel-agent', '1')
-  await run(E, 'mel-agent', 'one')
+  await run(E, 'better-clawd')
+  await run(E, 'better-clawd-fold')
+  await run(E, 'better-clawd-agents')
+  await run(E, 'better-clawd-agent', '1')
+  await run(E, 'better-clawd-agent', 'one')
   await busy(E)
-  await run(E, 'progress')
-  await run(E, 'progress')
-  await run(E, 'progress-agents')
-  await run(E, 'progress-agents')
-  await run(E, 'mel-agents')
-  for (const n of ['1', '9', '', 'x']) await run(E, 'mel-agent', n)
+  await run(E, 'better-clawd')
+  await run(E, 'better-clawd')
+  await run(E, 'better-clawd-fold')
+  await run(E, 'better-clawd-fold')
+  await run(E, 'better-clawd-agents')
+  for (const n of ['1', '9', '', 'x']) await run(E, 'better-clawd-agent', n)
   for (const off of ['bars', 'agents']) await press(await settings(E, c, tab), `app-${off}`, c)
-  await run(E, 'progress')
-  await run(E, 'progress')
-  await run(E, 'progress-agents')
-  await run(E, 'progress-autoclose')
-  await run(E, 'progress-autoclose')
-  for (const word of ['', 'terminal', 'models', 'claude', 'back', 'nothing']) await run(E, 'progress-settings', word)
+  await run(E, 'better-clawd')
+  await run(E, 'better-clawd')
+  await run(E, 'better-clawd-fold')
+  await run(E, 'better-clawd-autoclose')
+  await run(E, 'better-clawd-autoclose')
+  for (const word of ['', 'terminal', 'models', 'claude', 'back', 'nothing']) await run(E, 'better-clawd-settings', word)
   globalThis.PANE_WAIT = 'the terminal is 90 columns wide'
-  await run(E, 'progress-settings')
-  await run(E, 'mel-agent', '1')
+  await run(E, 'better-clawd-settings')
+  await run(E, 'better-clawd-agent', '1')
   delete globalThis.PANE_WAIT
   const open = E.$.ui.open
   E.$.ui.open = async () => {
     throw new Error('another plugin refused the pane')
   }
-  await run(E, 'progress-settings')
-  await run(E, 'mel-agent', '1')
+  await run(E, 'better-clawd-settings')
+  await run(E, 'better-clawd-agent', '1')
   E.$.ui.open = open
   await run(E, 'side')
   await press(await settings(E, c, 'progress'), 'flag-sideChat', c)
   await run(E, 'side', 'still there?')
-  await run(E, 'progress-clear')
-  await run(E, 'mel-agents')
+  await run(E, 'better-clawd-clear')
+  await run(E, 'better-clawd-agents')
   return [registered, E.replies]
 }
 
@@ -633,12 +633,12 @@ const SIDE_PANE = `${NAME}-side`
 const behind = backdrop => ({ view: JSON.stringify({ terminal: { agents: true, notes: true, notices: true }, backdrop }) })
 const tunedTo = flags => ({ tuning: JSON.stringify({ flags }) })
 
-// the pane of the agent /mel-agents lists under this name
+// the pane of the agent /better-clawd-agents lists under this name
 async function agentPane(E, c, name) {
-  const list = await run(E, 'mel-agents')
+  const list = await run(E, 'better-clawd-agents')
   const n = new RegExp(`^(\\d+)\\. ${name} —`, 'm').exec(list.text)?.[1]
   if (!n) throw new Error(`no agent ${name}:\n${list.text}`)
-  await run(E, 'mel-agent', n)
+  await run(E, 'better-clawd-agent', n)
   return paneNamed(E, c, AGENT_PANE)
 }
 
@@ -712,7 +712,7 @@ async function agentStates(E, c) {
   await look('reviewer')
   await look('qa')
   // the bars taken away: the records alone give the name and the time
-  await run(E, 'progress-clear')
+  await run(E, 'better-clawd-clear')
   await look('fix: parser')
   await look('one call')
   await look('no calls')
@@ -970,7 +970,7 @@ const SCENES = [
     return settings(E, c, 'claude')
   } },
   { name: 'agent-pane', play: busy, mark: 'Timeline', draw: async (E, c) => {
-    const said = [await run(E, 'mel-agents'), await run(E, 'mel-agent', '2')]
+    const said = [await run(E, 'better-clawd-agents'), await run(E, 'better-clawd-agent', '2')]
     return [said, await openPane(E, c)]
   } },
   { name: 'side-chat', mark: 'It passes', draw: async (E, c) => {
@@ -1114,7 +1114,7 @@ async function variant(scene, c) {
   E.$.ui.open = async args => (opened.push(args), open(args))
   if (c.isPlain) {
     // Performance mode, as the person turns it on
-    await run(E, 'progress-settings', 'progress')
+    await run(E, 'better-clawd-settings', 'progress')
     await press(await openPane(E, c), 'flag-plain', c)
     E.panes.clear()
     // the turning on is not the scene's

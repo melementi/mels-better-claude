@@ -322,7 +322,7 @@ const C = {
     }
     const ids = F.plans().map(p => p.id).join() || 'none'
     const desktop = (await F.svgs()).length
-    const said = (await F.command('progress-autoclose'))?.text ?? ''
+    const said = (await F.command('better-clawd-autoclose'))?.text ?? ''
     return [`restored ${ids}; drawn: desktop ${desktop} pictures; autoclose "${said.slice(0, 30)}"`, ids === 'g' && desktop > 0 && /leave/.test(said)]
   },
   async twinkle_off_draws_the_fill_still() {
@@ -380,20 +380,20 @@ const C = {
     ]
   },
   async settings_gear_opens_the_window(E) {
-    // the footer's ⚙ opens the settings window, and /progress-settings does anywhere: a press or
+    // the footer's ⚙ opens the settings window, and /better-clawd-settings does anywhere: a press or
     // a command is the person asking, so the pane is placed at any width; one the session cannot place says why, and so
     // does one another plugin's hook refuses
-    const isRegistered = E.commands.has('progress-settings')
+    const isRegistered = E.commands.has('better-clawd-settings')
     const pressed = await E.press(await E.footer('desktop', undefined), 'settings')
     const asked = E.panes.get('settings')
     const isAsked = asked?.title === 'Progress' && asked.focus === true && asked.closeOnEscape === true && asked.rows === 18
     await E.$.ui.close({ id: 'settings' })
-    const said = (await E.command('progress-settings')).text
+    const said = (await E.command('better-clawd-settings')).text
     const isOpen = E.panes.has('settings')
     globalThis.PANE_WAIT = 'the terminal is 90 columns wide'
     let waits
     try {
-      waits = (await E.command('progress-settings')).text
+      waits = (await E.command('better-clawd-settings')).text
     } finally {
       delete globalThis.PANE_WAIT
     }
@@ -403,7 +403,7 @@ const C = {
     }
     let refused
     try {
-      refused = (await E.command('progress-settings')).text
+      refused = (await E.command('better-clawd-settings')).text
     } finally {
       E.$.ui.open = open
     }
@@ -447,7 +447,7 @@ const C = {
   },
   async settings_choice_redraws_footer_and_window(E) {
     // the engine draws a component again only when a key its last draw read was written: the footer and the window
-    // read the key every choice writes, /progress-autoclose's included, so a change shows at once on both
+    // read the key every choice writes, /better-clawd-autoclose's included, so a change shows at once on both
     const readBy = async draw => {
       E.$.__reads = new Set()
       try {
@@ -467,7 +467,7 @@ const C = {
       moved.push(`${key} ${rev() > before}`)
     }
     const before = rev()
-    await E.command('progress-autoclose')
+    await E.command('better-clawd-autoclose')
     moved.push(`the command ${rev() > before}`)
     return [`footer reads ${footer.join()}; window reads ${window.join()}; prefs written by ${moved.join(', ')}`, footer.includes('prefs') && window.includes('prefs') && moved.every(m => m.endsWith('true'))]
   },
@@ -516,7 +516,7 @@ const C = {
     // twinkle and doneBarSeconds stay options of /config: the window sets them as the menu does, typed as the manifest
     // declares them, and the mod comes back with them (a reload, the window still open). A second press while a set is
     // on its way is dropped; a set the engine refuses is said in a toast
-    await E.command('progress-settings')
+    await E.command('better-clawd-settings')
     const w = await E.pane('settings')
     await Promise.all([E.press(w, 'twinkle'), E.press(w, 'twinkle')])
     await E.press(w, 'stay-10')
@@ -607,7 +607,7 @@ const C = {
   async settings_window_leaves_closing_to_the_engine(E) {
     // the engine draws the pane's close control on every surface and Escape closes it (closeOnEscape), so the window
     // has no Close of its own. The window starts with no focus ring of its own
-    await E.command('progress-settings')
+    await E.command('better-clawd-settings')
     const desk = await E.pane('settings', 'desktop')
     const closes = [desk].map(w => w.filter(n => n.type === 'Button' && (n.props.key === 'close' || n.props.label === 'Close')).length)
     const focus = [desk].map(w => w.filter(n => n.props?.autoFocus).map(n => n.props.key).join())
@@ -617,11 +617,11 @@ const C = {
     ]
   },
   async autoclose_command_and_window_agree(E) {
-    // /progress-autoclose and the window's button turn the same choice
-    await E.command('progress-autoclose')
+    // /better-clawd-autoclose and the window's button turn the same choice
+    await E.command('better-clawd-autoclose')
     const shown = stateOf(await E.pane('settings'), 'autoclose')
     await E.press(await E.pane('settings'), 'autoclose')
-    const said = (await E.command('progress-autoclose')).text
+    const said = (await E.command('better-clawd-autoclose')).text
     return [`after the command the window says ${shown}; after the window turned it off the command says "${said}"`, shown === 'On' && /leave 30 s/.test(said)]
   },
   async settings_window_speaks_the_persons_language() {
@@ -657,7 +657,7 @@ const C = {
         Intl.DateTimeFormat = function () {
           return { resolvedOptions: () => ({ locale }) }
         }
-        await F.command('progress-settings')
+        await F.command('better-clawd-settings')
         const w = await F.pane('settings')
         const label = unpadded(w.find(n => n.type === 'Button' && n.props.key === 'stay-30')?.props.label)
         const isSaid = wordsIn(w).includes(phrase) && label === picked
@@ -677,7 +677,7 @@ const C = {
     globalThis.LANGUAGE = 'Russian'
     try {
       const F = await boot(file)
-      await F.command('progress-settings')
+      await F.command('better-clawd-settings')
       await F.press(await F.pane('settings'), 'twinkle')
       globalThis.OPTIONS = { twinkle: false }
       const register = F.$.command.register
@@ -696,10 +696,10 @@ const C = {
       const isNamed = wordsIn(w).includes('Эффекты: Выкл')
       const rev = () => F.$.__get({ ref: { key: 'prefs' }, initial: null })?.rev ?? 0
       const before = rev()
-      await F.command('progress-settings')
+      await F.command('better-clawd-settings')
       const same = rev() === before
       globalThis.LANGUAGE = 'Japanese'
-      await F.command('progress-settings')
+      await F.command('better-clawd-settings')
       const isRedrawn = rev() > before && F.$.__get({ ref: { key: 'prefs' }, initial: null })?.lang === 'ja'
       return [
         `drawn during the reload "${during}", after it "${state}", its picture named so ${isNamed}; the same language opened again writes nothing ${same}; another one is written ${isRedrawn}`,
@@ -742,7 +742,7 @@ const C = {
       try {
         globalThis.ROOT = c.ROOT
         const F = await boot(file)
-        await F.command('progress-settings')
+        await F.command('better-clawd-settings')
         const said = wordsIn(await F.pane('settings'))
         const isSaid = said.includes(phrase)
         ok &&= isSaid
@@ -781,7 +781,7 @@ const C = {
     try {
       for (const lang of LANGS) {
         globalThis.LANGUAGE = lang
-        await F.command('progress-settings')
+        await F.command('better-clawd-settings')
         const nodes = await F.pane('settings', 'desktop')
         for (const [at, n] of nodes.entries()) {
           if (n.type !== 'Button' || !n.props.plain) continue
@@ -811,7 +811,7 @@ const C = {
     try {
       for (const lang of LANGS) {
         globalThis.LANGUAGE = lang
-        await F.command('progress-settings')
+        await F.command('better-clawd-settings')
         const nodes = await F.pane('settings', 'desktop')
         const widths = nodes.filter(n => n.type === 'Svg' && /^(?!Shortest answer|How many|Most agent rows).*: \d/.test(String(n.props.alt)) && n.props.source.includes('class="tr"')).map(n => n.props.width)
         got[lang] = [...new Set(widths)].join()
@@ -833,7 +833,7 @@ const C = {
     try {
       for (const lang of LANGS) {
         globalThis.LANGUAGE = lang
-        await F.command('progress-settings')
+        await F.command('better-clawd-settings')
         for (const surface of ['desktop']) {
           const w = await F.pane('settings', surface)
           const said = wordsIn(w)
@@ -1029,7 +1029,7 @@ const C = {
     await E.turnStart()
     await create(E)
     await E.spawn('ag1', 'Scan routes')
-    await E.command('progress-agents')
+    await E.command('better-clawd-fold')
     for (const op of [{ next: true }, { done: ['B'] }, { note: 'checking' }, { stages: three() }]) await E.call({ id: 't', ...op })
     const nodes = walkAll(await E.raw('ui.render', { component: 'AbovePrompt', surface: 'desktop', props: { bodyColumns: 140, hasSurvey: false } }))
     const strips = nodes.filter(n => String(n.props?.key ?? '').startsWith('strip-t-')).length
@@ -1055,7 +1055,7 @@ const C = {
     await create(E)
     await E.spawn('ag1', 'Scan routes')
     await E.spawn('ag2', 'Read cart store')
-    await E.command('progress-agents')
+    await E.command('better-clawd-fold')
     const track = (await E.svgs()).find(s => /^Task:/.test(s.alt)).source
     const counted = /running|\d done/.test(track)
     return [`desktop counts ${counted}`, !counted]
@@ -1086,7 +1086,7 @@ const C = {
     await A.turnStart()
     await create(A)
     await A.spawn('ag1', 'Scan routes')
-    await A.command('progress-agents')
+    await A.command('better-clawd-fold')
     A.tick(1000)
     await A.everyTick()
     const B = await boot(file, kept)
@@ -1624,7 +1624,7 @@ const C = {
     // a teammate in a terminal pane of its own sends no turn.complete here: once the engine's list says it waits for a
     // message its strip is done, but it is alive and may wake: the finished bar stays, with no frame clock running,
     // until the teammate shuts down, and then leaves with auto-close on instead of ticking for an hour
-    await E.command('progress-autoclose')
+    await E.command('better-clawd-autoclose')
     await create(E, 't', [S('One', st('A', 'active'))])
     await E.spawn('reviewer@team', 'Reviewer teammate')
     await E.call({ id: 't', state: 'done' })
@@ -1661,7 +1661,7 @@ const C = {
   async answer_on_a_finished_bar_closes_it(E) {
     // all steps done, Claude asks "Publish now?" and the person answers: the bar is done with its tick, not running
     // at 99%, and with auto-close on it leaves
-    await E.command('progress-autoclose')
+    await E.command('better-clawd-autoclose')
     await E.call({ id: 'rel', title: 'Release', stages: [S('Ship', st('Publish', 'active'))] })
     await E.call({ id: 'rel', next: true })
     await E.call({ id: 'rel', state: 'needs_input', note: 'Publish to npm now?' })
@@ -1717,7 +1717,7 @@ const C = {
       const tips = (v.overlay.match(/>Stage \d+</g) ?? []).length
       seen.push(`${n}x${per}: capsules ${capsules}/${n - 1}, stage tips ${tips}, source ${v.track.length + v.overlay.length}`)
       ok &&= capsules === n - 1 && tips === n - 1 && v.track.length < 131072 && v.overlay.length < 131072
-      await E.command('progress-clear')
+      await E.command('better-clawd-clear')
     }
     return [seen.join('; '), ok]
   },
