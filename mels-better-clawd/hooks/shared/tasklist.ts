@@ -22,7 +22,7 @@ export type UpdatePlanInput = {
   start?: number
 }
 
-const MAX_STEPS = 100
+export const MAX_STEPS = 100
 // control characters never reach the bar's text (an ESC would reach the terminal as a command), nor do the marks that turn the writing's direction; the cut drops half a
 // character left at the edge (an emoji is two UTF-16 units)
 export const str = (v: unknown, max = 120) =>

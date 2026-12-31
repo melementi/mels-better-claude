@@ -4,7 +4,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 import { isFinished } from '../shared/plan-model'
-import { SESSION_ID } from '../shared/tasklist'
+import { MAX_STEPS, SESSION_ID } from '../shared/tasklist'
 import { tuned } from '../shared/tuned'
 import { profileOf } from '../shared/view'
 
@@ -20,8 +20,8 @@ const isStep = (it: unknown) => {
   const v = it as { content?: unknown; status?: unknown } | null
   return typeof v?.content === 'string' && (v.status === 'pending' || v.status === 'in_progress' || v.status === 'completed')
 }
-// a call the app would refuse goes to the app, which says what is wrong with it
-const isList = (e: Call) => Array.isArray(e.items) && e.items.length > 0 && e.items.every(isStep)
+// a call the app would refuse goes to the app, which says what is wrong with it; so does a list the bar would cut short
+const isList = (e: Call) => Array.isArray(e.items) && e.items.length > 0 && e.items.length <= MAX_STEPS && e.items.every(isStep)
 const isMove = (e: Call) => e.items === undefined && [e.advance, e.done, e.start].some(v => v !== undefined)
 
 async function stepsOf($: EngineInterface) {
@@ -50,11 +50,15 @@ export async function appTookList($: EngineInterface, e: Call, ran: { deny?: unk
 // person there is nothing to measure it by
 export async function refusedMove($: EngineInterface, e: Call) {
   if (!isMove(e)) return null
-  const count = (await stepsOf($))?.length
-  if (!count) return null
+  const steps = await stepsOf($)
+  const count = steps?.length
+  if (!steps || !count) return null
   const isNumber = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= count
   const done = e.done === undefined ? [] : Array.isArray(e.done) ? (e.done as unknown[]) : [null]
   const isGood = done.every(isNumber) && (e.start === undefined || isNumber(e.start)) && (e.advance === true || done.length > 0 || e.start !== undefined)
+  // the bar never takes a finished step up again
+  const isOver = isGood && e.advance !== true && done.length === 0 && isFinished(steps[(e.start as number) - 1]!.status)
+  if (isOver) return { ...say(`Nothing changed: step ${e.start} is finished already. To take it up again, send the whole list.`), isError: true }
   return isGood ? null : { ...say(`Nothing changed: done and start take step numbers from 1 to ${count}, advance takes true.`), isError: true }
 }
 

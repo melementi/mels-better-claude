@@ -90,7 +90,17 @@ test('a move that names no step changes nothing and says so', async ($, on) => {
   }
   expect(steps()).toEqual(['One active', 'Two pending'])
   expect(await said($, { done: [1], start: 2 })).toBe('Plan updated: step 2 of 2 is in progress.')
+  // a finished step is not taken up again by a move
+  expect(await said($, { start: 1 })).toContain('finished already')
   expect(heard).toEqual([])
+})
+
+test('a list longer than the bar holds stays the app\'s', async ($, on) => {
+  engine(on)
+  await start($)
+  const long = (n: number) => Array.from({ length: n }, (_, i) => ({ content: `Step ${i}`, status: 'pending' }))
+  expect(await said($, { items: long(101) })).toBe('the app')
+  expect(await said($, { items: long(100) })).toBe('Plan shown (100 steps).')
 })
 
 test('bars put away: a list for a bar there is stays the app\'s, a new bar brings them back and is the mod\'s', async ($, on) => {
