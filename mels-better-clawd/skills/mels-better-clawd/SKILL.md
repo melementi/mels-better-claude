@@ -13,8 +13,8 @@ Commands: `/better-clawd` (hide or show bars), `-clear`, `-fold` (agent rows), `
 
 Settings (`/better-clawd-settings`, or ⚙ in the footer; in a terminal the ⚙ needs fullscreen): tabs Progress, Models, then Terminal and Replies (terminal) or Desktop (app), then Claude Code. One set of settings for both screens, except the display profile and features only one screen has. `/config` holds `doneBarSeconds` (30), `twinkle` (on), `minAnswerChars` (80), `suggestSkills` (on).
 
-- On by default: auto-close, sounds, Haiku titles and times, side chat. Terminal: Always list steps, Line for small jobs, Visuals, Short replies, Prompt buttons. App (off by default: Hide the app's task list on the Progress tab, Short replies on the Desktop tab): context figure, prompt cache, You should know.
-- Off by default: Next steps (Off / Terminal / Desktop / Everywhere), Performance mode, Fold long replies (terminal), Backdrop (app). The display profile is Full: nothing hidden.
+- On by default: auto-close, sounds, Haiku titles and times, side chat. Terminal: Always list steps, Line for small jobs, Visuals, Short replies, Prompt buttons. App: context figure, prompt cache, You should know.
+- Off by default: App: Hide the app's task list (Progress tab), Short replies (Desktop tab). Next steps (Off / Terminal / Desktop / Everywhere), Performance mode, Fold long replies (terminal), Backdrop (app). The display profile is Full: nothing hidden.
 - Display profiles Clean, Balanced, Full change drawing only; `ctrl+o` in a terminal shows every row.
 - Visuals: `typst` blocks and images as pictures in kitty, Ghostty and iTerm2 (fullscreen), `mermaid` as characters elsewhere.
 

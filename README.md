@@ -183,7 +183,7 @@ In the app the settings stand in cards: Appearance, Footer, Agents, Finished bar
 | Always list steps (terminal) | On | Claude keeps a list of steps on jobs of three or more, which fills the bar (see [Where the bars come from](docs/reference.md#where-the-bars-come-from)) |
 | Line for small jobs (terminal) | On | [One line](docs/reference.md#the-line-for-small-jobs) while a job has no list |
 | Step at work | On | The line under a bar for the current step |
-| Hide the app's task list (desktop app) | Off | The app draws a list of its own from Claude's `update_plan` calls. On, the mod answers those calls itself and only the bar shows the steps. It counts from the next list on. A list that starts while the bars are hidden stays with the app; if you close or hide the bar in the middle of a list, its steps show again with the next one. The next-step box stays. The app's answer to these calls can name buttons (commit, pull request) for Claude to offer at the end; with the list hidden Claude is not told of them |
+| Hide the app's task list (desktop app) | Off | The app draws a list of its own from Claude's `update_plan` calls. On, the mod answers those calls itself and only the bar shows the steps. It counts from the next list on. A list that starts while the bars are hidden, or one of more than 100 steps, stays with the app; if you close or hide the bar in the middle of a list, its steps show again with the next one. The next-step box stays. The app's answer to these calls can name buttons (commit, pull request) for Claude to offer at the end; with the list hidden Claude is not told of them |
 | Agents bar | On | A bar for agents that work outside a task list |
 | Most agent rows | 5 | Under one bar: 3, 5 or 8 |
 | Auto-close | On | A finished bar leaves on its own |
@@ -227,7 +227,7 @@ Auto is the default everywhere, and stands for:
 
 ### Terminal and Desktop tabs
 
-The [display profile](#display-profiles) of the screen: a preset (Clean, Balanced, Full) sets every choice at once. Changing one of them can make the profile Custom. Sudo status appears once it is configured. The Desktop tab adds [Backdrop](#backdrop-desktop) and Animated and interactive.
+The [display profile](#display-profiles) of the screen: a preset (Clean, Balanced, Full) sets every choice at once. Changing one of them can make the profile Custom. Sudo status appears once it is configured. The Desktop tab adds Short replies, [Backdrop](#backdrop-desktop) and Animated and interactive.
 
 ### Replies tab (terminal)
 
@@ -313,7 +313,7 @@ With Haiku, Sonnet, Opus or Fable picked for Next steps, You should know or the 
 
 Those prompts, messages, descriptions and search texts are free text and may quote anything, a command or a path among it. What looks like a password, token or key is taken out first, but that is a net with holes: if your agents' prompts must not reach another request, turn the looks off. A Bash command or a call's result is never sent.
 
-**Context.** Every session gets the short description of the reference skill (about 150 tokens). The app gets nothing else unless you turn on **Short replies** on the Desktop tab (about 260 tokens with the 1st and every 10th prompt). A terminal session also gets the `steps` tool (about 120 tokens, while **Always list steps** is on) and notes beside your prompts, sized here at 4 characters a token:
+**Context.** Every session gets the short description of the reference skill (about 150 tokens). The app gets nothing else unless you turn on **Short replies** on the Desktop tab (about 240 tokens with the 1st and every 10th prompt). A terminal session also gets the `steps` tool (about 120 tokens, while **Always list steps** is on) and notes beside your prompts, sized here at 4 characters a token:
 
 | Note (terminal) | With the 1st and every 10th prompt | With the others |
 |---|---|---|
@@ -327,7 +327,7 @@ The notes go with prompts and not in the system prompt, which mods cannot add to
 
 ## Display profiles
 
-The terminal has one profile, set in the **Terminal** tab of the settings window; the desktop app and mobile share another, set in the **Desktop** tab. The Desktop tab also has **Short replies** (off), which is no part of the profile: it asks Claude for the answer first and little else, in app sessions. Clean also hides calls that failed or were refused, so use it only where you trust what runs without asking. Everything here changes the drawing alone: the stored conversation, permission dialogs and what the model reads stay as they are, and in a terminal `ctrl+o` always shows every row.
+The terminal has one profile, set in the **Terminal** tab of the settings window; the desktop app and mobile share another, set in the **Desktop** tab. The Desktop tab also has **Short replies** (off), which is no part of the profile: it asks Claude for the answer first and little else, in app sessions. Clean also hides calls that failed or were refused, so use it only where you trust what runs without asking. The profile changes the drawing alone: the stored conversation, permission dialogs and what the model reads stay as they are, and in a terminal `ctrl+o` always shows every row.
 
 | Setting | Clean | Balanced | Full (default) |
 |---|---|---|---|
