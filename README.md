@@ -145,21 +145,21 @@ The settings stand in cards: Appearance, Footer, Agents, Finished bars, Chimes, 
 
 ### Models tab
 
-A card for each feature that asks a model something: what it does, whether it is on (**Turn on** when it is not), and a list each for its model (Same as this chat, Haiku, Sonnet, Opus, Fable) and its effort (Auto to Max). The recommended choice is marked in the lists, with the reason under them. Where you picked another one, **Use it** takes the recommended one, and **Use recommended for all** at the top does so for every card. On mobile the lists are buttons. See [Models and effort](#models-and-effort).
+A card for each feature that asks a model something: what it does, whether it is on (**Turn on** when it is not), and a list each for its model (Auto, Same as this chat, Haiku, Sonnet, Opus, Fable) and its effort (Auto, Session, Low to Max). **Auto** is the recommended choice, marked in the lists, with the reason under them. Where you picked another one, **Use it** takes the recommended one, and **Use recommended for all** at the top does so for every card. On mobile the lists are buttons. See [Models and effort](#models-and-effort).
 
-The recommended choices are the defaults:
+Auto is the default everywhere, and stands for:
 
 ![The Models tab: a card for each feature with a list for its model and one for its effort, the recommended ones marked, and Use it where another is picked](docs/settings-models.png)
 
 <sub>Rendered from the mod's own drawing code, with another model picked for You should know. The app draws its own lists, so theirs may look different.</sub>
 
-| Request | Default | Also here |
+| Request | Auto is | Also here |
 |---|---|---|
-| Bar titles and time estimates | Haiku, Low | How often (Calm, Normal, Often), A look for each step (off), A look for each agent (on) |
-| Next steps | Same as this chat, Auto | |
-| You should know | Same as this chat, Auto | |
-| Side chat | Same as this chat, Low | |
-| Agents from Next steps | Same as this chat (model only) | |
+| Bar titles and time estimates | Haiku, low effort | How often (Calm, Normal, Often), A look for each step (off), A look for each agent (on) |
+| Next steps | The session's model and effort | |
+| You should know | The session's model and effort | |
+| Side chat | The session's model, low effort where that keeps the prompt cache | |
+| Agents from Next steps | The session's model | |
 
 ### Desktop tab
 
@@ -304,11 +304,11 @@ Suggestions are model text and are cleaned of escape sequences and hidden or con
 
 `/side <question>`, or Side chat on a suggestion or a note, opens a pane where you ask about the conversation without adding to it. The answer is written out as it comes; no tool runs, and Claude never sees any of it unless you press **Put in the message box** and send that. Opened from a note, it shows the note on top and answers about it. It is this mod's own pane: a mod cannot start the desktop app's built-in side chat. The app takes `/btw` only from its own message box, on your Enter; sent by a mod it is refused. It ends as that one does: closing the pane stops an answer still being written and ends the chat, and **Reopen the last side chat** in an empty one brings it back. It is empty again after `/clear`, or in the next session.
 
-It runs on the session's model at low effort, for a quick answer. On some models a change of effort makes the first question read the whole conversation anew instead of from the prompt cache; if yours is one, pick **Auto** for it in the Models tab.
+It runs on the session's model at low effort, for a quick answer. On models before Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1 a change of effort makes the first question read the whole conversation anew instead of from the prompt cache, so there it keeps the session's effort. If you turned experimental betas off (`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`) that is so on every model: pick **Session** as its effort in the Models tab.
 
 ## Models and effort
 
-The **Models** tab of `/better-clawd-settings` picks a model (Same as this chat, Haiku, Sonnet, Opus, Fable) and an effort (Auto to Max) for each thing the mod asks: the looks, Next steps, You should know, the side chat, and the agents started from the card (a model alone). **Same as this chat** with **Auto** reads the conversation from the prompt cache, so it is often the cheapest for what needs all of it, and it is the only choice that sees all of it: another model gets the latest part as text; on some models another effort makes the first request write that cache anew. **How often** sets the pace of the looks.
+The **Models** tab of `/better-clawd-settings` picks a model (Auto, Same as this chat, Haiku, Sonnet, Opus, Fable) and an effort (Auto, Session, Low to Max) for each thing the mod asks: the looks, Next steps, You should know, the side chat, and the agents started from the card (a model alone). **Auto** is what is recommended for each; it is the default, and its card says what it stands for. The effort **Session** names none: the session's own level, or with another model that model's own. **Same as this chat** reads the conversation from the prompt cache and is the only model that sees all of it: another one gets the latest part as text. On older models another effort than the session's makes the first request write that cache anew. **How often** sets the pace of the looks.
 
 ## Context bar (desktop)
 

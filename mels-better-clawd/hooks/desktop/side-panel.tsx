@@ -7,6 +7,7 @@ import { live } from '../shared/live'
 import { modelName } from '../shared/models'
 import { capital } from '../shared/settings-rows'
 import { tuned } from '../shared/tuned'
+import { levelOf, modelOf } from '../shared/tuning'
 import type { SideTurn } from '../../types'
 import { CARD, EDGE, PLATE } from './look'
 
@@ -25,7 +26,6 @@ export async function sideClosed($: EngineInterface) {
 
 export const forgetClosed = () => void (closed = [])
 
-const EFFORT_SAYS: Record<string, string> = { auto: 'Session effort', xhigh: 'X-high effort' }
 
 export async function drawSidePanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const list = await read($, turns)
@@ -33,8 +33,10 @@ export async function drawSidePanel($: EngineInterface, e: RenderInput<'Pane'>) 
   const fail = (err: unknown) => void $.ui.log(`side chat: ${String(err)}`, { to: 'debug' })
   const latest = list.at(-1)
   const isWriting = latest?.state === 'writing'
-  const { model, effort } = tuned().duties.chat
-  const runsOn = [model === 'session' ? (live.sessionModel ? modelName(live.sessionModel) : 'Session model') : capital(model), EFFORT_SAYS[effort] ?? `${capital(effort)} effort`].join(' · ')
+  const model = modelOf(tuned(), 'chat')
+  const level = levelOf(tuned(), 'chat', live.sessionModel)
+  const effort = level === null ? (model === 'session' ? 'Session effort' : 'Default effort') : `${level === 'xhigh' ? 'X-high' : capital(level)} effort`
+  const runsOn = [model === 'session' ? (live.sessionModel ? modelName(live.sessionModel) : 'Session model') : capital(model), effort].join(' · ')
   const send = async (q: string, about?: SideTurn['about']) => {
     const asking = askSide($, q, about)
     void Promise.resolve().then(() => $.ui.scroll({ in: SIDE_PANE, to: 'end' })).catch(() => {})

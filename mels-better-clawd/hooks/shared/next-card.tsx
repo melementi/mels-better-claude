@@ -10,6 +10,7 @@ import { sendText } from './send'
 import { openSide } from './side-chat'
 import { WRAP_UP_TOOL } from './tasklist'
 import { tuned } from './tuned'
+import { modelOf } from './tuning'
 
 export type NextMode = 'off' | 'terminal' | 'everywhere'
 export const NEXT_MODES: readonly NextMode[] = ['off', 'terminal', 'everywhere']
@@ -91,7 +92,7 @@ async function appendSuggestion($: EngineInterface, text: string): Promise<boole
 // an agent of its own in the background: it knows nothing of the conversation, so the latest of it goes along. Its id, or
 // why none started
 async function giveToAgent($: EngineInterface, text: string): Promise<{ why: string; agentId?: string }> {
-  const { model } = tuned().duties.agent
+  const model = modelOf(tuned(), 'agent')
   const talk = await recentTalk($, 12_000)
   const prompt = [
     ...(talk ? ['<conversation>', talk, '</conversation>', 'That is the latest of the conversation this task comes from, for context only.', ''] : []),

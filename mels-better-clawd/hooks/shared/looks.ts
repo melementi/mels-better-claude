@@ -2,7 +2,7 @@
 import { atom, update, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 import { NAME } from '../name'
-import { paceFactor, effortOf, roomFor, timeFor } from './tuning'
+import { paceFactor, effortOf, modelOf, roomFor, timeFor } from './tuning'
 import { tuned } from './tuned'
 import { TEXT_MAX, asKnown, getKnown, withPast, setKnown } from './history'
 import { learnt } from './progress'
@@ -102,7 +102,7 @@ export async function syncScout($: EngineInterface, now: number, keyOf: (surface
 // whether an answer came that could be read
 async function takeLook($: EngineInterface, id: string, startedAt: number, look: ScoutLook): Promise<boolean> {
   const t = tuned()
-  const { model } = t.duties.looks
+  const model = modelOf(t, 'looks')
   const r = await $.model.complete({
     model: model === 'session' && live.sessionModel !== '' ? live.sessionModel : model === 'session' ? 'haiku' : model,
     system: look.system,
@@ -110,7 +110,7 @@ async function takeLook($: EngineInterface, id: string, startedAt: number, look:
     schema: SCHEMAS[look.kind],
     maxTokens: roomFor(t, 'looks', look.kind === 'job' ? 1500 : 400),
     timeoutMs: timeFor(t, 'looks', 25_000),
-    ...effortOf(t, 'looks'),
+    ...effortOf(t, 'looks', live.sessionModel),
   })
   const said = r.isAnswered ? readReply(r.text, look) : null
   if (!said) {

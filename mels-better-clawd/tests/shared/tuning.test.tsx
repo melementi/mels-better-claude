@@ -13,7 +13,7 @@ import type { Look } from '../../hooks/shared/scout'
 import { learnt } from '../../hooks/shared/progress'
 import { sidePrompt } from '../../hooks/shared/side-chat'
 import { changed } from '../../hooks/shared/tuned'
-import { DEFAULT_TUNING, asTuning, effortOf } from '../../hooks/shared/tuning'
+import { DEFAULT_TUNING, DUTIES, asTuning, effortOf, modelOf } from '../../hooks/shared/tuning'
 import type { Plan } from '../../types'
 
 import { NAME } from '../../hooks/name'
@@ -94,11 +94,35 @@ const end = async ($: Engine) => {
 
 test('a stored choice of any shape falls back field by field', () => {
   expect(asTuning(undefined)).toEqual(DEFAULT_TUNING)
-  const t = asTuning({ duties: { looks: { model: 'sonnet', effort: 'odd' } }, pace: 7, nextCount: 5, flags: { learn: false, stepLine: 'no' } })
+  const t = asTuning({ v: 2, duties: { looks: { model: 'sonnet', effort: 'odd' } }, pace: 7, nextCount: 5, flags: { learn: false, stepLine: 'no' } })
   expect(t.duties.looks).toEqual({ model: 'sonnet', effort: DEFAULT_TUNING.duties.looks.effort })
   expect([t.pace, t.nextCount, t.flags.learn, t.flags.stepLine]).toEqual(['normal', 5, false, true])
-  expect(effortOf(t, 'next')).toEqual({})
+  expect(effortOf(t, 'next', 'claude-opus-5-6')).toEqual({})
   expect(changed(t, { duties: { next: { model: 'opus' } } }).duties.next).toEqual({ model: 'opus', effort: 'auto' })
+})
+
+test('Auto stands for what is recommended, and names an effort over the conversation only where that keeps the prompt cache', () => {
+  const t = asTuning(undefined)
+  const runs = (session: string) => DUTIES.map(d => [d, modelOf(t, d), effortOf(t, d, session).effort ?? ''].join(' '))
+  expect(runs('claude-opus-5-6[1m]')).toEqual(['looks haiku low', 'next session ', 'know session ', 'chat session low', 'agent session '])
+  expect(runs('claude-opus-4-8')).toEqual(['looks haiku low', 'next session ', 'know session ', 'chat session ', 'agent session '])
+  const own = (m: string) => effortOf(t, 'chat', m).effort === 'low'
+  expect(['claude-fable-5-1', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'us.anthropic.claude-opus-5-6-v1:0', 'claude-opus-6'].map(own)).toEqual([true, true, true, true, true])
+  expect(['', 'opus', 'claude-fable-5', 'claude-opus-5', 'claude-sonnet-5-20260201', 'claude-haiku-4-5-20251001'].map(own)).toEqual([false, false, false, false, false, false])
+  // a model picked with Auto beside it: the looks stay at low, the side chat too, as nothing of it is in a cache
+  const sonnet = asTuning({ v: 2, duties: { looks: { model: 'sonnet' }, chat: { model: 'sonnet' }, next: { effort: 'session' } } })
+  expect([effortOf(sonnet, 'looks', '').effort, effortOf(sonnet, 'chat', '').effort, effortOf(sonnet, 'next', '').effort]).toEqual(['low', 'low', undefined])
+})
+
+test('choices kept before Auto: the old defaults become Auto, every other pick keeps what it meant', () => {
+  const old = { looks: { model: 'haiku', effort: 'low' }, next: { model: 'session', effort: 'auto' }, know: { model: 'session', effort: 'high' }, chat: { model: 'haiku', effort: 'auto' }, agent: { model: 'sonnet', effort: 'auto' } }
+  const auto = { model: 'auto', effort: 'auto' }
+  const t = asTuning({ duties: old })
+  expect(t.duties).toEqual({ looks: auto, next: auto, know: { model: 'session', effort: 'high' }, chat: { model: 'haiku', effort: 'session' }, agent: { model: 'sonnet', effort: 'session' } })
+  // once only: what is picked since is not taken for an old default
+  expect(asTuning(t)).toEqual(t)
+  const picked = { ...t, duties: { ...t.duties, looks: { model: 'haiku', effort: 'low' }, next: { model: 'session', effort: 'auto' } } }
+  expect(asTuning(picked)).toEqual(picked)
 })
 
 test('a job learnt already is not worked out again', () => {

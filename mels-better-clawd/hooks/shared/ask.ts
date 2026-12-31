@@ -4,7 +4,8 @@
 import type { EngineInterface } from 'claude-code'
 
 import { masked } from './scout'
-import { effortOf, roomFor, timeFor } from './tuning'
+import { live } from './live'
+import { effortOf, modelOf, roomFor, timeFor } from './tuning'
 import type { Duty } from './tuning'
 import { tuned } from './tuned'
 
@@ -63,18 +64,18 @@ export type Reply = { isAnswered: true; text: string } | { isAnswered: false; re
 export async function ask($: EngineInterface, duty: Duty, prompt: string, signal?: AbortSignal): Promise<Reply> {
   const cut = signal ? [{ signal }] as const : ([] as const)
   const t = tuned()
-  const { model } = t.duties[duty]
+  const model = modelOf(t, duty)
   const talk = model === 'session' ? '' : await recentTalk($)
-  const r = talk === '' ? await $.model.fork({ prompt, ...effortOf(t, duty) }, ...cut) : await $.model.complete({ model, prompt: framed(talk, prompt), maxTokens: roomFor(t, duty, 4096), timeoutMs: timeFor(t, duty, 90_000), ...effortOf(t, duty) }, ...cut)
+  const r = talk === '' ? await $.model.fork({ prompt, ...effortOf(t, duty, live.sessionModel) }, ...cut) : await $.model.complete({ model, prompt: framed(talk, prompt), maxTokens: roomFor(t, duty, 4096), timeoutMs: timeFor(t, duty, 90_000), ...effortOf(t, duty, live.sessionModel) }, ...cut)
   return r.isAnswered ? { isAnswered: true, text: r.text } : { isAnswered: false, reason: r.reason }
 }
 
 // the same with the text handed on as it is written
 export async function askAloud($: EngineInterface, duty: Duty, prompt: string, onText: (text: string) => Promise<void>, signal: AbortSignal): Promise<Reply> {
   const t = tuned()
-  const { model } = t.duties[duty]
+  const model = modelOf(t, duty)
   const talk = model === 'session' ? '' : await recentTalk($)
-  const stream = talk === '' ? $.model.stream({ from: {}, prompt, ...effortOf(t, duty) }, { signal }) : $.model.stream({ model, prompt: framed(talk, prompt), maxTokens: roomFor(t, duty, 8192), ...effortOf(t, duty) }, { signal })
+  const stream = talk === '' ? $.model.stream({ from: {}, prompt, ...effortOf(t, duty, live.sessionModel) }, { signal }) : $.model.stream({ model, prompt: framed(talk, prompt), maxTokens: roomFor(t, duty, 8192), ...effortOf(t, duty, live.sessionModel) }, { signal })
   let text = ''
   for await (const piece of stream) await onText((text += piece.text))
   const r = await stream.result

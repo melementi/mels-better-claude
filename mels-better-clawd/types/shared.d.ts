@@ -105,8 +105,10 @@ export type Prefs = { autoclose: boolean; sounds: boolean; contextShown?: boolea
 
 // the finer choices of the settings window (hooks/shared/tuning.ts): a model and an effort for each kind of request, and the
 // switches of single features
-export type DutyChoice = { model: 'session' | 'haiku' | 'sonnet' | 'opus' | 'fable'; effort: 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' }
+export type DutyChoice = { model: 'auto' | 'session' | 'haiku' | 'sonnet' | 'opus' | 'fable'; effort: 'auto' | 'session' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' }
 export type Tuning = {
+  // the version of what the choices mean (tuning.ts)
+  v: 2
   // looks: the bars' titles and times; next: the Next steps card; know: You should know; chat: the side chat; agent: an
   // agent started from the card (it takes a model alone)
   duties: Record<'looks' | 'next' | 'know' | 'chat' | 'agent', DutyChoice>

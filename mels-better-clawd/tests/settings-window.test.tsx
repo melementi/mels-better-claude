@@ -3,7 +3,6 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { deal } from '../hooks/desktop/settings-cards'
-import { DESKTOP_TUNING } from '../hooks/desktop/defaults'
 import { DEFAULT_TUNING, asTuning, roomFor, timeFor } from '../hooks/shared/tuning'
 
 // The settings window: cards on every tab, lists on the tabs that nothing redraws while one is open
@@ -56,11 +55,11 @@ test('the Models tab: a card and two lists for each feature, the recommended cho
   expect(await heads(ui)).toEqual(['Bar titles and time estimates', 'You should know', 'Side chat', 'Next steps', 'Agents from Next steps'])
   expect(await lists(ui)).toEqual(['model-looks', 'effort-looks', 'pace', 'model-know', 'effort-know', 'model-chat', 'effort-chat', 'model-next', 'effort-next', 'model-agent'])
   const model = await ui.find({ key: 'model-looks' })
-  expect(model?.props.value).toBe('model-looks-haiku')
-  expect((model?.props.options as { label: string }[]).map(o => o.label)).toEqual(['Same as this chat', 'Haiku (recommended)', 'Sonnet', 'Opus', 'Fable'])
+  expect(model?.props.value).toBe('model-looks-auto')
+  expect((model?.props.options as { label: string }[]).map(o => o.label)).toEqual(['Auto (recommended)', 'Same as this chat', 'Haiku', 'Sonnet', 'Opus', 'Fable'])
   expect(await words(ui)).toContain('Every feature uses the recommended model and effort')
   // what is recommended carries no warning
-  expect((await words(ui)).filter(x => x.startsWith('On some models, another effort'))).toEqual([])
+  expect((await words(ui)).filter(x => x.includes('reads the whole conversation anew'))).toEqual([])
   expect((await buttons(ui)).filter(k => k.startsWith('use-'))).toEqual([])
   await ui.unmount()
 })
@@ -75,10 +74,10 @@ test('a pick is kept, says what it costs, and Use it takes it back', async ($, o
   expect(tuning().duties.chat).toEqual({ model: 'sonnet', effort: 'high' })
   const said = await words(ui)
   expect(said).toContain('1 of 5 features differs from what is recommended')
-  expect(said).toContain('Recommended: Same as this chat · Low')
+  expect(said).toContain('Recommended: Auto')
   expect(said).toContain('Sonnet gets only the latest part of the conversation')
   await ui.press({ key: 'use-chat' })
-  expect(tuning().duties.chat).toEqual({ model: 'session', effort: 'low' })
+  expect(tuning().duties.chat).toEqual({ model: 'auto', effort: 'auto' })
   expect(await buttons(ui)).not.toContain('use-chat')
   await ui.unmount()
 })
@@ -90,9 +89,9 @@ test('Use recommended for all sets every model, effort and the pace, and no othe
   const ui = await pane($)
   await ui.press({ key: 'tab-models' })
   expect(await words(ui)).toContain('2 of 5 features differ from what is recommended')
-  expect(await words(ui)).toContain('Recommended: Haiku · Low · Normal')
+  expect(await words(ui)).toContain('Recommended: Auto · Normal')
   await ui.press({ key: 'use-all' })
-  expect(tuning()).toEqual({ ...DESKTOP_TUNING, flags, nextCount: 5 })
+  expect(tuning()).toEqual({ ...DEFAULT_TUNING, flags, nextCount: 5 })
   await ui.unmount()
 })
 
@@ -236,6 +235,7 @@ test('a harder effort gets room to think and time for it; the usual looks stay a
   expect(roomFor(at('opus', 'low'), 'looks', 400)).toBeGreaterThan(1000)
   expect(roomFor(at('haiku', 'max'), 'looks', 400)).toBeGreaterThan(roomFor(at('haiku', 'high'), 'looks', 400))
   expect(timeFor(at('haiku', 'max'), 'looks', 25_000)).toBe(75_000)
+  // before version 2 Auto named no effort
   expect(roomFor(at('opus', 'auto'), 'looks', 400)).toBe(roomFor(at('opus', 'high'), 'looks', 400))
   expect(roomFor(at('opus', 'max'), 'looks', 20_000)).toBe(32_000)
 })

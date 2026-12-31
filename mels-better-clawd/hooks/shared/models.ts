@@ -29,6 +29,13 @@ export function modelName(m: string): string {
   return r ? `${r[1]} ${r[2]}${r[3] ? '.' + r[3] : ''}` : m
 }
 
+// whether a model takes an effort beside a message and not only for a whole request, so that another level than the
+// conversation's still reads its prompt cache: Fable from 5.1, Opus, Sonnet and Haiku from 5.5. False for a name without a version
+export function hasOwnEffort(model: string): boolean {
+  const r = /claude-(fable|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(model.toLowerCase())
+  return r !== null && Number(r[2]) * 100 + Number(r[3] ?? 0) >= (r[1] === 'fable' ? 501 : 505)
+}
+
 // the one family all of a list runs on; null for an empty or a mixed list
 export function sharedFamily(models: readonly (string | undefined)[]): ModelFamily | null {
   const all = new Set(models.map(familyOf))

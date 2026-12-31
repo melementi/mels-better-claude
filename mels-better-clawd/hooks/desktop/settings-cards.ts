@@ -1,10 +1,10 @@
 import type { EngineInterface } from 'claude-code'
 import { live } from '../shared/live'
-import { DESKTOP_TUNING } from './defaults'
-import type { Duty, EffortPick, ModelPick } from '../shared/tuning'
+import { DEFAULT_TUNING, levelOf, modelOf } from '../shared/tuning'
+import type { Duty } from '../shared/tuning'
 import { tuned, setTuning } from '../shared/tuned'
 import { AUTOCLOSE, SOUNDS, NEXT_STEPS, SHOULD_KNOW, TIME_GUESS, setChoice, setNextSteps } from '../shared/choices'
-import { modelSections, capital } from '../shared/settings-rows'
+import { autoIs, effortNote, modelSections, capital } from '../shared/settings-rows'
 import type { Section, SettingRow } from '../shared/settings-rows'
 
 // What stands on each tab of the desktop's settings window: the rows the shared code makes, dealt into cards.
@@ -105,27 +105,28 @@ const HAS_IT_ALL = 'It has the whole conversation already, read from the prompt 
 const ABOUT: Record<Duty, { title: string; about: string; why: string }> = {
   looks: { title: 'Bar titles and time estimates', about: 'Names the work and judges the time left', why: 'Many tiny requests, so the fastest and cheapest choice fits best' },
   know: { title: 'You should know', about: 'A second look at long tasks for what you might miss, and its Learn more', why: HAS_IT_ALL },
-  chat: { title: 'Side chat', about: 'Answers your /side questions in the side pane', why: `${HAS_IT_ALL}, and a low effort answers sooner. On some models the first question then reads it all anew: pick Auto there` },
+  chat: { title: 'Side chat', about: 'Answers your /side questions in the side pane', why: `${HAS_IT_ALL}, and a low effort answers sooner where the model takes one without reading it all anew` },
   next: { title: 'Next steps', about: 'Suggests what to send after an answer', why: HAS_IT_ALL },
   agent: { title: 'Agents from Next steps', about: 'Does a suggested task in the background. It takes a model alone', why: 'It does real work, so use the model you trust. Sonnet suits small, clear tasks' },
 }
 const ORDER: readonly Duty[] = ['looks', 'know', 'chat', 'next', 'agent']
-const EFFORT_SAYS: Record<EffortPick, string> = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'X-high', max: 'Max' }
 
 // what a pick costs that its name does not say
-function notesOn(duty: Duty, model: ModelPick, effort: EffortPick): string[] {
+function notesOn(duty: Duty): string[] {
+  const t = tuned()
+  const [model, effort] = [modelOf(t, duty), levelOf(t, duty, live.sessionModel) ?? 'medium']
   if (duty === 'agent') return []
-  if (duty === 'looks') return model === 'haiku' && (effort === 'low' || effort === 'auto' || effort === 'medium') ? [] : ['Asked many times while a bar is at work: a bigger model or a high effort uses up more of your limit']
+  if (duty === 'looks') return model === 'haiku' && (effort === 'low' || effort === 'medium') ? [] : ['Asked many times while a bar is at work: a bigger model or a high effort uses up more of your limit']
   if (model !== 'session') return [`${capital(model)} gets only the latest part of the conversation`]
-  // the recommended effort says so in its reason: no warning stands beside a tick
-  return effort === 'auto' || effort === DESKTOP_TUNING.duties[duty].effort ? [] : ['On some models, another effort than Auto makes the first request read the whole conversation anew']
+  const note = effortNote(duty)
+  return note === '' ? [] : [note]
 }
 
 // a card for every request the mod makes. `same` is the name of the session's own model in the lists, `hasNotes`
 // whether this screen has the switch for You should know, which turns it off again
 export function modelPage($: EngineInterface, same: string, hasNotes: boolean): Page {
   const t = tuned()
-  const best = DESKTOP_TUNING
+  const best = DEFAULT_TUNING
   const isNextOn = live.nextStepsMode !== 'off'
   const isOn: Record<Duty, boolean> = { looks: live.isGuessing, know: live.isKnowOn, chat: t.flags.sideChat, next: isNextOn, agent: isNextOn && t.flags.nextActions }
   const turnOn: Record<Duty, () => Promise<unknown>> = {
@@ -142,8 +143,9 @@ export function modelPage($: EngineInterface, same: string, hasNotes: boolean): 
     const { model, effort } = best.duties[duty]
     const pair = rows
       .filter(r => r.key === `model-${duty}` || r.key === `effort-${duty}`)
-      .map(r => ({ ...r, cells: r.cells?.map(c => (c.key === `model-${duty}-session` ? { ...c, label: same } : c)) }))
-    const name = [model === 'session' ? same : capital(model), ...(duty === 'agent' ? [] : [EFFORT_SAYS[effort]]), ...(duty === 'looks' && t.pace !== best.pace ? [capital(best.pace)] : [])].join(' · ')
+      .map(r => ({ ...r, cells: r.cells?.map(c => (c.key === `model-${duty}-session` ? { ...c, label: same } : { ...c, label: c.short ?? c.label })) }))
+    const name = ['Auto', ...(duty === 'looks' && t.pace !== best.pace ? [capital(best.pace)] : [])].join(' · ')
+    const why = `Auto is ${autoIs(duty)}. ${ABOUT[duty].why}`
     const isWaiting = duty === 'agent' && !isNextOn
     return {
       key: duty,
@@ -154,9 +156,9 @@ export function modelPage($: EngineInterface, same: string, hasNotes: boolean): 
       pair,
       advised: [`model-${duty}-${model}`, `effort-${duty}-${effort}`, ...(duty === 'looks' ? [`pace-${best.pace}`] : [])],
       advice: isBest(duty)
-        ? { text: '✓ Recommended', why: ABOUT[duty].why }
-        : { text: `Recommended: ${name}`, why: ABOUT[duty].why, use: { key: `use-${duty}`, label: 'Use it', press: () => setTuning($, { duties: { [duty]: best.duties[duty] }, ...(duty === 'looks' ? { pace: best.pace } : {}) }) } },
-      notes: notesOn(duty, t.duties[duty].model, t.duties[duty].effort),
+        ? { text: '✓ Recommended', why }
+        : { text: `Recommended: ${name}`, why, use: { key: `use-${duty}`, label: 'Use it', press: () => setTuning($, { duties: { [duty]: best.duties[duty] }, ...(duty === 'looks' ? { pace: best.pace } : {}) }) } },
+      notes: notesOn(duty),
       rows: rows.filter(r => r.key !== `model-${duty}` && r.key !== `effort-${duty}`),
     }
   })

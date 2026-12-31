@@ -8,7 +8,7 @@ import { SIDE_PANE } from './shared/side-chat'
 import { drawSidePanel, forgetClosed, sideClosed } from './desktop/side-panel'
 import { drawNextCard } from './desktop/next-card'
 import { clearBox, guardBox, restoreBox } from './desktop/native-box'
-import { readTuning, setDefaults } from './shared/tuned'
+import { readTuning } from './shared/tuned'
 import { moveIn } from './shared/move-in'
 import { profileOf, forgetStored } from './shared/view'
 import type { SettingsTab, Plan, Prefs } from '../types'
@@ -26,7 +26,7 @@ import { cardAbove, drawCardAlone } from './shared/above-prompt'
 import { registerCommands, toggleBars, foldStrips, toggleAutoClose, showSettings, askAside, clearBars } from './shared/commands'
 import { SETTINGS, openSettings, claudeSections, nextSections, progressSections, shownTab } from './shared/settings-rows'
 import { startNotes, loadView, noteStep, foldNotes, drawToolUse, drawToolResult, drawToolGroup, drawUserMessage, drawAssistantMessage } from './shared/view-hooks'
-import { DESKTOP_TUNING, lowerSideChat } from './desktop/defaults'
+import { sideChatToAuto } from './desktop/defaults'
 import { showBackdrop, appShade, drawBackdrop, holdTheme } from './desktop/view-hooks'
 import { pruneDesktop, drawDesktopBand } from './desktop/band'
 import { hug } from './desktop/margins'
@@ -98,7 +98,6 @@ export const register: Register = (on, options) => {
   // the app has a send button and a microphone of its own
   live.hasPromptButtons = false
   live.sideDrawMs = 400
-  setDefaults(DESKTOP_TUNING)
 
   // the terminal is the other mod's: nothing is drawn there but the notice below
   on('ui.render', { component: 'ToolUse' }, ($, e, next) => (e.surface === 'terminal' ? next(e) : drawToolUse($, e, next, 'app')))
@@ -193,7 +192,7 @@ export const register: Register = (on, options) => {
     if (await moveIn($, ['mels-better-claude', 'mel-progress']).catch(() => true)) forgetStored()
     await loadView($).catch(() => {})
     await startSession($)
-    await lowerSideChat($).catch(() => {})
+    await sideChatToAuto($).catch(() => {})
     await showBackdrop($).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`, { to: 'debug' }))
     await loadChoices($)
     await resumeSession($)

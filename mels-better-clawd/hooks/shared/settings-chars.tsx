@@ -42,11 +42,12 @@ export function drawCharSettings($: EngineInterface, e: RenderInput<'Pane'>, tab
     const at = cells.findIndex(c => c.isPicked)
     const now = cells[at]
     if (now && isMore) return <Button key={now.key} variant="primary" label={`${now.label} ›`} onPress={now.pick} />
-    if (now && cells.length > 1 && cellsWide(cells) > room)
+    const brief = cells.map(c => ({ ...c, label: c.short ?? c.label }))
+    if (now && cells.length > 1 && cellsWide(brief) > room)
       return <Button key={`${id}-next`} variant="primary" label={`${now.label} ›`} onPress={() => cells[(at + 1) % cells.length]?.pick()} />
     return (
       <Box key={id} flexDirection="row" flexShrink={0}>
-        {cells.map(c => (
+        {(cellsWide(cells) > room ? brief : cells).map(c => (
           <Button key={c.key} dimColor={at >= 0 && !c.isPicked} {...(c.isPicked ? { variant: 'primary' as const } : {})} label={c.label} onPress={c.pick} />
         ))}
       </Box>

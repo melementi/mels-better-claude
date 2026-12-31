@@ -306,18 +306,34 @@ test('a reload in the middle of the turn still knows the box; a second call with
 
 // ---------- the side chat ----------
 
-test('the side chat runs on the session\'s model at low effort; an old Auto is moved once', async ($, on) => {
-  engine(on, { tuning: { duties: { chat: { model: 'session', effort: 'auto' } } } })
+const chatPick = () => (kept.get('tuning') as { duties: { chat: unknown } }).duties.chat
+
+test('low effort, the side chat\'s last default, becomes Auto once; what is picked after that stands', async ($, on) => {
+  engine(on, { sideChatLow: true, tuning: { duties: { chat: { model: 'session', effort: 'low' } } } })
   await start($)
-  const chat = () => (kept.get('tuning') as { duties: { chat: unknown } }).duties.chat
-  expect(chat()).toEqual({ model: 'session', effort: 'low' })
-  // Auto picked by the person after that stands
+  expect(chatPick()).toEqual({ model: 'auto', effort: 'auto' })
   const ui = await pane($, 'settings')
   await ui.press({ key: 'tab-models' })
-  await ui.select({ key: 'effort-chat', value: 'effort-chat-auto' })
+  await ui.select({ key: 'model-chat', value: 'model-chat-session' })
+  await ui.select({ key: 'effort-chat', value: 'effort-chat-low' })
   await ui.unmount()
   await start($)
-  expect(chat()).toEqual({ model: 'session', effort: 'auto' })
+  expect(chatPick()).toEqual({ model: 'session', effort: 'low' })
+})
+
+test('the side chat\'s first default is read as Auto', async ($, on) => {
+  engine(on, { tuning: { duties: { chat: { model: 'session', effort: 'auto' } } } })
+  await start($)
+  const ui = await pane($, 'settings')
+  await ui.press({ key: 'tab-models' })
+  expect((await ui.find({ key: 'model-chat' }))?.props.value).toBe('model-chat-auto')
+  await ui.unmount()
+})
+
+test('no effort picked over low for the side chat stays none', async ($, on) => {
+  engine(on, { sideChatLow: true, tuning: { duties: { chat: { model: 'session', effort: 'auto' } } } })
+  await start($)
+  expect(chatPick()).toEqual({ model: 'session', effort: 'session' })
 })
 
 test('another choice for the side chat is left alone', async ($, on) => {

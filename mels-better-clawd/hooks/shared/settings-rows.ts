@@ -4,8 +4,9 @@ import { NAME } from '../name'
 import { live } from './live'
 import { readWords } from './words'
 import { getKnown, trialText } from './history'
-import { DUTIES, MODELS, EFFORTS, PACES, ROW_COUNTS, COUNTS } from './tuning'
+import { AUTO, DEFAULT_TUNING, DUTIES, MODELS, EFFORTS, PACES, ROW_COUNTS, COUNTS, levelOf, modelOf } from './tuning'
 import type { Flag, Duty } from './tuning'
+import { hasOwnEffort } from './models'
 import { tuned, setTuning } from './tuned'
 import { withoutSaid } from './scout'
 import { presetOf, PRESETS } from './view'
@@ -36,8 +37,9 @@ export type SettingRow = {
   // every value of a control whose cells show only the one held, and the row's line beside them, for a screen with lists
   choices?: { about: string; cells: SegCell[] }
 }
-// a segmented control's cell: its key, its label, whether it is the picked one, what a press does
-export type SegCell = { key: string; label: string; isPicked: boolean; pick: () => Promise<unknown> }
+// a segmented control's cell: its key, its label (`short` where the cells in a row have no room for it), whether it is the
+// picked one, what a press does
+export type SegCell = { key: string; label: string; short?: string; isPicked: boolean; pick: () => Promise<unknown> }
 // `about`: a line under the head
 export type Section = { head: string; about?: string; rows: SettingRow[] }
 
@@ -75,7 +77,9 @@ export function flagRow($: EngineInterface, flag: Flag, title: string, about: st
 }
 export const pickRow = <T extends string | number>(key: string, title: string, about: string, list: readonly T[], held: T, label: (v: T) => string, pick: (v: T) => Promise<unknown>, more: Partial<SettingRow> = {}): SettingRow => ({ key, title, about, cells: list.map(v => ({ key: `${key}-${v}`, label: label(v), isPicked: v === held, pick: () => pick(v) })), extra: 1.15, ...more })
 export const capital = (v: string) => v.charAt(0).toUpperCase() + v.slice(1)
-const EFFORT_NAME: Record<string, string> = { auto: 'Auto', xhigh: 'X-high' }
+const RECOMMENDED = 'Auto (recommended)'
+const pickName = (v: string) => (v === 'auto' ? RECOMMENDED : v === 'xhigh' ? 'X-high' : capital(v))
+const withShort = (r: SettingRow): SettingRow => ({ ...r, cells: r.cells?.map(c => (c.label === RECOMMENDED ? { ...c, short: 'Auto' } : c)) })
 
 // Claude Code's own display settings the window offers, by their /config key. Nothing on permissions, models or updates:
 // those stay in /config
@@ -117,11 +121,25 @@ export async function claudeSections($: EngineInterface, changed: (key: string, 
 
 // the head, its line, and what is said while the feature is off
 const DUTY_HEAD: Record<Duty, [string, string, string]> = {
-  looks: ['Bar titles and time estimates', 'Many small requests: Haiku at low effort suits them', 'Off: turn on Haiku titles and times in the Progress tab'],
-  next: ['Next steps', 'Session with Auto reads the prompt cache. Another model gets only the latest messages', 'Off: turn on Next steps in the Replies tab'],
+  looks: ['Bar titles and time estimates', 'Many small requests: a bigger model or effort uses up more of your limit', 'Off: turn on Haiku titles and times in the Progress tab'],
+  next: ['Next steps', 'Another model gets only the latest messages, and suggests worse', 'Off: turn on Next steps in the Replies tab'],
   know: ['You should know', 'The second look at a long task, and its Learn more', 'Off: turn on You should know in the Progress tab'],
-  chat: ['Side chat', 'Answers /side. Session with Auto reads the prompt cache', 'Off: turn on Side chat in the Replies tab'],
+  chat: ['Side chat', 'Answers /side. Another model gets only the latest messages, not the files read', 'Off: turn on Side chat in the Replies tab'],
   agent: ['Agents from Next steps', 'Do a suggested task in the background', 'Off: turn on Next steps and its buttons in the Replies tab'],
+}
+// what Auto stands for in this session
+export function autoIs(duty: Duty): string {
+  const level = levelOf(DEFAULT_TUNING, duty, live.sessionModel)
+  const { model } = AUTO[duty]
+  const name = model === 'session' ? "the session's model" : capital(model)
+  return level !== null ? `${name} at ${level} effort` : duty === 'agent' ? name : `${name} and effort`
+}
+// what a picked effort does that its name does not say
+export function effortNote(duty: Duty): string {
+  const t = tuned()
+  const { effort } = t.duties[duty]
+  if (modelOf(t, duty) !== 'session') return effort === 'session' ? "None is named: the model runs at its own" : ''
+  return duty === 'looks' || effort === 'auto' || effort === 'session' || hasOwnEffort(live.sessionModel) ? '' : 'On your session\'s model the first request then reads the whole conversation anew'
 }
 // the model and the effort of every request the mod makes
 export function modelSections($: EngineInterface, duties: readonly Duty[] = DUTIES): Section[] {
@@ -132,10 +150,10 @@ export function modelSections($: EngineInterface, duties: readonly Duty[] = DUTI
     const held = t.duties[duty]
     return {
       head,
-      about: isLive[duty] ? about : off,
+      about: isLive[duty] ? `Auto is ${autoIs(duty)}. ${about}` : off,
       rows: [
-        pickRow(`model-${duty}`, 'Model', '', MODELS, held.model, capital, model => setTuning($, { duties: { [duty]: { model } } }), { isWide: true, isLive: isLive[duty] }),
-        ...(duty === 'agent' ? [] : [pickRow(`effort-${duty}`, 'Effort', duty === 'looks' || held.effort === 'auto' ? '' : 'On some models the first request then reads the whole conversation anew', EFFORTS, held.effort, v => EFFORT_NAME[v] ?? capital(v), effort => setTuning($, { duties: { [duty]: { effort } } }), { isWide: true, isLive: isLive[duty] })]),
+        withShort(pickRow(`model-${duty}`, 'Model', '', MODELS, held.model, pickName, model => setTuning($, { duties: { [duty]: { model } } }), { isWide: true, isLive: isLive[duty] })),
+        ...(duty === 'agent' ? [] : [withShort(pickRow(`effort-${duty}`, 'Effort', effortNote(duty), EFFORTS, held.effort, pickName, effort => setTuning($, { duties: { [duty]: { effort } } }), { isWide: true, isLive: isLive[duty] }))]),
         ...(duty === 'looks'
           ? [
               pickRow('pace', 'How often', 'Calm asks half as often, Often almost twice', PACES, t.pace, capital, pace => setTuning($, { pace }), { isLive: live.isGuessing }),
