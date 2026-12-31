@@ -99,6 +99,8 @@ claude plugin update mels-better-clawd@mel-mods
 
 Then restart Claude Code. The second command matters: until it has run, the old desktop-only version is left and the terminal has no bars.
 
+If you had the desktop mod turned off and only the terminal mod on, the merged mod stays off: turn it on with `claude plugin enable mels-better-clawd@mel-mods`.
+
 **Only the desktop mod:** it updates as any other version does (see [Updates and uninstall](#updates-and-uninstall)).
 
 **What moves over**, once, at the first session after the update. The old store files are only read.
