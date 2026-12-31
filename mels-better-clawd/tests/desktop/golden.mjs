@@ -1,6 +1,6 @@
 // a record of everything the mod draws, to prove that moving code between files changes nothing:
 //   node golden.mjs record   writes golden/hashes.json, one line per scene, and .golden/trees/
-// The desktop mod draws the desktop app and mobile. A line holds what is drawn and what is said
+// These are the drawings of the desktop app and mobile. A line holds what is drawn and what is said
 // outside the drawing: toasts and logs, the panes opened and the commands' replies.
 //   node golden.mjs check    fails on any difference and prints the first one
 // A scene is named `<what> <surface> <columns> <light|dark> <plain|fancy>`; `plain` is Performance mode. Every scene boots
@@ -909,7 +909,7 @@ const HAS = mark => tree => [mark].flat().every(text => JSON.stringify(tree).inc
 // a scene that draws the band is drawn at 40 columns too, where a desktop track is under the 360 px of a narrow one
 const BAND = [40, 50, 84, 130]
 const bandScene = (name, play, mark, more = {}) => ({ name, play, draw: (E, c) => band(E, c), mark, widths: BAND, ...more })
-// mobile is the desktop mod's too, and branches on the surface: the scenes that reach those branches
+// mobile is an app too, and branches on the surface: the scenes that reach those branches
 const APPS = ['desktop', 'mobile']
 const tabScene = (tab, mark, more = {}) => ({ name: `settings-${tab}`, surfaces: APPS, draw: (E, c) => settings(E, c, tab), mark, ...more })
 const SCENES = [
@@ -957,7 +957,7 @@ const SCENES = [
   } },
   tabScene('progress', 'Performance mode', { play: busy }),
   tabScene('models', 'Bar titles and time estimates'),
-  // the word for the other mod's tab opens the first one
+  // the word for the terminal's own tab opens the first one
   tabScene('terminal', 'Performance mode'),
   tabScene('desktop', 'Backdrop'),
   tabScene('backdrop', 'Dark pictures'),

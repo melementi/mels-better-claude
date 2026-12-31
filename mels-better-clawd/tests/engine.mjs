@@ -272,7 +272,7 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
     },
     setTheme: value => dispatch('config.set', { key: 'theme', value, previous: globalThis.THEME ?? 'dark' }, () => ({ value })),
     coreRuns,
-    // any event straight into the hooks, the core answering nothing unless one is given (together.mjs chains two mods)
+    // any event straight into the hooks, the core answering nothing unless one is given
     raw: (event, e, core) => dispatch(event, e, core ?? (() => (event === 'ui.render' ? below() : {}))),
     // a message the person sends: the context lines the hooks pass on with it
     submit: (kind = 'composer', more = {}) => dispatch('prompt.submit', { origin: { kind }, context: [], ...more }, ev => ev.context ?? []),

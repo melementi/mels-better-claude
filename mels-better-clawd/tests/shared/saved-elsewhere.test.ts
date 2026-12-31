@@ -20,7 +20,7 @@ const bar = (id: string, at = 1, more: Record<string, unknown> = {}): Plan => ({
   ...more,
 }) as never
 
-// one mod in one session: its state, its store (shared by the mod's sessions), and the other mod's file
+// one mod in one session: its state, its store (shared by the mod's sessions), and the older store's file
 function fake(store = new Map<string, unknown>(), files: Record<string, string> = {}) {
   const state = new Map<string, { value: unknown; version: number }>()
   const writes: string[] = []
@@ -55,7 +55,7 @@ function fake(store = new Map<string, unknown>(), files: Record<string, string> 
 
 const theirs = (id: string, list: unknown) => ({ [FILE]: JSON.stringify({ [`plans:${id}`]: list }) })
 
-test('a session with no bars of its own takes the other mod\'s, and only reads its file', async () => {
+test('a session with no bars of its own takes the older store\'s, and only reads its file', async () => {
   const files = theirs('s1', [bar('t'), { id: 'junk' }])
   const text = files[FILE]
   const m = fake(new Map(), files)
@@ -66,7 +66,7 @@ test('a session with no bars of its own takes the other mod\'s, and only reads i
   expect([m.files[FILE], m.writes]).toEqual([text, []])
 })
 
-// restores the session in a mod whose store holds `own`, beside the other mod's file holding `other`
+// restores the session in a mod whose store holds `own`, beside the older store's file holding `other`
 async function restored(id: string, own: Plan[] | null, other: Plan[] | string) {
   const files = typeof other === 'string' ? { [FILE]: other } : theirs(id, other)
   const m = fake(new Map(own ? [[`plans:${id}`, own]] : []), files)
@@ -74,7 +74,7 @@ async function restored(id: string, own: Plan[] | null, other: Plan[] | string) 
   return m.shown()
 }
 
-test('when both mods hold the session, the later activity wins; a tie or no time goes to its own', async () => {
+test('when both stores hold the session, the later activity wins; a tie or no time goes to its own', async () => {
   expect(await restored('s5', [bar('mine', 5)], [bar('t', 9)])).toEqual(['t'])
   expect(await restored('s6', [bar('mine', 9)], [bar('t', 5)])).toEqual(['mine'])
   expect(await restored('s7', [bar('mine', 5)], [bar('t', 5)])).toEqual(['mine'])
@@ -86,7 +86,7 @@ test('when both mods hold the session, the later activity wins; a tie or no time
   expect(await restored('s11', [bar('mine', 5)], '{"plans:s11":')).toEqual(['mine'])
 })
 
-// the session in a mod that closed all its bars at NOW, then starts it again with `other` in the other mod's file
+// the session in a mod that closed all its bars at NOW, then starts it again with `other` in the older store's file
 async function closedThen(id: string, other: Plan[]) {
   const m = fake(new Map([[`plans:${id}`, [bar('mine', 5)]]]))
   await restorePlans(m.$, id)
@@ -99,13 +99,13 @@ async function closedThen(id: string, other: Plan[]) {
   return again.shown()
 }
 
-test('bars closed here stay closed, until the other mod has worked on the session since', async () => {
+test('bars closed here stay closed, until an earlier name of the mod has worked on the session since', async () => {
   expect(await closedThen('s2', [bar('t', 9)])).toEqual([])
   expect(await closedThen('s12', [bar('t', NOW)])).toEqual([])
   expect(await closedThen('s13', [bar('t', NOW + 1)])).toEqual(['t'])
 })
 
-test('closing the newest bar alone does not bring it back from the other mod\'s older copy', async () => {
+test('closing the newest bar alone does not bring it back from the older store\'s older copy', async () => {
   const both = [bar('a', 5), bar('b', 9)]
   const m = fake(new Map([['plans:s14', both]]), theirs('s14', both))
   await restorePlans(m.$, 's14')
@@ -127,7 +127,7 @@ test('the other copy must be later than both the own bars and the closing', asyn
   expect(await m.shown()).toEqual(['mine'])
 })
 
-test('restored and unchanged, or taken from the other mod, notes no closing', async () => {
+test('restored and unchanged, or taken from an earlier name of the mod, notes no closing', async () => {
   for (const [own, other] of [[[bar('a', 9), bar('b', 9)], [bar('a', 5)]], [null, [bar('t')]]] as const) {
     const m = fake(new Map(own ? [['plans:s16', own]] : []), theirs('s16', other))
     await restorePlans(m.$, 's16')
@@ -150,7 +150,7 @@ test('a session closed again moves to the end of the list, which holds 200', asy
   expect([held.length, held[0]?.id, held.at(-2), held.at(-1)]).toEqual([200, 'c1', { id: 'c5', at: NOW }, { id: 'new', at: NOW }])
 })
 
-// the other app's store after it closed bars of the session at `at`: what is left, and the closing
+// the older store after it closed bars of the session at `at`: what is left, and the closing
 const closedThere = (id: string, left: Plan[], at = NOW) => ({ [FILE]: JSON.stringify({ closed: [{ id, at }], ...(left.length > 0 ? { [`plans:${id}`]: left } : {}) }) })
 const old = (id: string, list: Plan[]) => ({ [OLD_FILE]: JSON.stringify({ [`plans:${id}`]: list }) })
 
@@ -162,7 +162,7 @@ async function restoredFrom(id: string, own: Plan[] | null, files: Record<string
   return m.shown()
 }
 
-test('bars closed in the other app do not come back from this mod\'s older copy', async () => {
+test('bars closed under an earlier name do not come back from this store\'s older copy', async () => {
   const two = [bar('a', 5), bar('b', 9)]
   expect(await restoredFrom('c1', two, closedThere('c1', []))).toEqual([])
   expect(await restoredFrom('c2', two, closedThere('c2', [bar('a', 5)]))).toEqual(['a'])
@@ -183,7 +183,7 @@ test('a session that worked on in the old mod after the move gets those bars', a
   await saveNow(m.$)
   expect([m.files[OLD_FILE], m.writes]).toEqual([text, []])
   expect(await restoredFrom('o2', null, old('o2', [bar('new')]))).toEqual(['new'])
-  // the same rule as for the other mod: a tie keeps its own, and a closing later than the old bars holds
+  // the same rule as for an earlier name of the mod: a tie keeps its own, and a closing later than the old bars holds
   expect(await restoredFrom('o3', moved, old('o3', [bar('t', 5)]))).toEqual(['a'])
   expect(await restoredFrom('o4', null, old('o4', [bar('t', 9)]), NOW)).toEqual([])
   expect(await restoredFrom('o5', null, { ...old('o5', [bar('t', 9)]), ...closedThere('o5', []) })).toEqual([])
@@ -200,7 +200,7 @@ test('without the old store a restore lists the folder once', async () => {
   }
 })
 
-test('a closing taken from the other mod and then trimmed here does not hide its bars', async () => {
+test('a closing taken from an earlier name of the mod and then trimmed here does not hide its bars', async () => {
   const left = [bar('a', 5)]
   const files = closedThere('t1', left)
   const m = fake(new Map(), files)
@@ -212,7 +212,7 @@ test('a closing taken from the other mod and then trimmed here does not hide its
   expect(await again.shown()).toEqual(['a'])
 })
 
-test('nothing found marks nothing: what the other mod saves later is still taken', async () => {
+test('nothing found marks nothing: what an earlier name of the mod saves later is still taken', async () => {
   const early = fake()
   await restorePlans(early.$, 's3')
   early.files[FILE] = theirs('s3', [bar('late')])[FILE] as string

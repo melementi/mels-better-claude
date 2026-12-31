@@ -1,4 +1,4 @@
-// the harness cases that use only shared code, run by the regress.mjs of both mods
+// the harness cases that use only shared code, run by the regress.mjs of both screens
 import { boot, S, st } from '../engine.mjs'
 import { bare, modFiles, onDeclarations } from '../source.mjs'
 import { file, ENTRY, three, create, over } from './harness.mjs'

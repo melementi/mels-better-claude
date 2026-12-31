@@ -75,7 +75,7 @@ for (const surface of ['terminal'] as Surface[]) {
     expect(saved.view).toEqual({ terminal: { ...PRESETS.clean, tools: 'compact', time: true }, app: PRESETS.full, backdrop: 'dither-dunes-night' })
     await ui.press({ key: 'terminal-preset-clean' })
     expect(saved.view).toEqual(CHOSEN)
-    // the apps' profile is the desktop mod's to change; this window keeps what is stored of it
+    // the apps' profile is changed in an app; this window keeps what is stored of it
     expect((await ui.findAll({ type: 'Button' })).map(b => String(b.key))).not.toContain('tab-app')
     await ui.unmount()
   })

@@ -1,5 +1,4 @@
-// the contract: the mod's value types and what it keeps in $.state. It takes no import, so the first block is the text
-// of shared.d.ts, which changes with it (tests/types.mjs)
+// the contract: the mod's value types and what it keeps in $.state. It takes no import
 
 // a value kept under a shape tag, as the engine's atom option keeps it (a reload under another tag reads it as absent)
 export type Shaped<T> = { shape: string; value: T }
@@ -101,7 +100,7 @@ export type Plan = {
 }
 
 // the settings window's choices kept in the store: auto-close, the sounds and the rest; rev counts the changes
-export type Prefs = { autoclose: boolean; sounds: boolean; contextShown?: boolean; nextSteps?: 'off' | 'terminal' | 'everywhere'; promptButtons?: boolean; timeGuess?: boolean; shouldKnow?: boolean; lang?: string; rev: number }
+export type Prefs = { autoclose: boolean; sounds: boolean; contextShown?: boolean; nextSteps?: 'off' | 'terminal' | 'apps' | 'everywhere'; promptButtons?: boolean; timeGuess?: boolean; shouldKnow?: boolean; lang?: string; rev: number }
 
 // the finer choices of the settings window (hooks/shared/tuning.ts): a model and an effort for each kind of request, and the
 // switches of single features

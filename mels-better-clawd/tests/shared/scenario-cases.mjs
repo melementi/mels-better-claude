@@ -1,5 +1,5 @@
 // each audit claim replayed through the real hooks; holds = the behaviour the audit describes happened. These are the
-// claims about shared code, run by the scenarios.mjs of both mods
+// claims about shared code, run by the scenarios.mjs of both screens
 import { S, st } from '../engine.mjs'
 
 const three = () => [S('One', st('A', 'active'), 'B'), S('Two', 'C')]

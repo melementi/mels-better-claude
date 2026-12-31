@@ -140,7 +140,7 @@ test('a job learnt already is not worked out again', () => {
   expect(again).toEqual({ ...all, jobs: [] })
 })
 
-test("the terminal mod's flags for pictures and short replies are stored, each with its default", () => {
+test("the terminal's flags for pictures and short replies are stored, each with its default", () => {
   const { visuals, visualsLocal, shortReplies, foldReplies } = asTuning(undefined).flags
   expect([visuals, visualsLocal, shortReplies, foldReplies]).toEqual([true, true, true, false])
   expect(asTuning({ flags: { visuals: false, foldReplies: true } }).flags).toEqual({ ...DEFAULT_TUNING.flags, visuals: false, foldReplies: true })

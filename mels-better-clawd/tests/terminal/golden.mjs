@@ -356,7 +356,7 @@ async function sudoStates(E, c) {
   const places = JSON.stringify({ sudo: { grant: '/etc/sudoers.d/grant', timer: 'grant.timer' } })
   E.$.env.get = async name => ({ HOME: '/home/u', TERM: 'xterm-kitty' })[name]
   E.$.fs.read = async file => {
-    // the sudo file's name is the desktop mod's, which both read (hooks/shared/sudo.ts)
+    // the sudo file (hooks/shared/sudo.ts)
     if (file === '/home/u/.claude/mels-better-clawd.json') return places
     throw new Error('ENOENT')
   }
@@ -894,7 +894,7 @@ const HAS = mark => tree => [mark].flat().every(text => JSON.stringify(tree).inc
 // a scene that draws the band is drawn at 40 columns too, where a desktop track is under the 360 px of a narrow one
 const BAND = [40, 50, 84, 130]
 const bandScene = (name, play, mark, more = {}) => ({ name, play, draw: (E, c) => band(E, c), mark, frames: true, widths: BAND, ...more })
-// mobile is the desktop mod's too, and branches on the surface: the scenes that reach those branches
+// mobile is an app, and branches on the surface: the scenes that reach those branches
 const APPS = ['desktop', 'terminal', 'mobile']
 const tabName = c => (c.surface === 'terminal' ? 'terminal' : 'desktop')
 const tabScene = (tab, mark, more = {}) => ({ name: `settings-${tab}`, surfaces: APPS, draw: (E, c) => settings(E, c, tab), mark, ...more })
@@ -1094,7 +1094,7 @@ async function variant(scene, c) {
 
 // ---------- the run ----------
 
-// mobile is drawn by the desktop mod
+// mobile is drawn as an app (desktop/golden.mjs)
 // (a `frames` line is the terminal's)
 const partOf = surface => (surface === 'desktop' || surface === 'mobile' ? 'desktop' : 'terminal')
 
@@ -1142,7 +1142,7 @@ function build() {
 
 async function main() {
   build()
-  // this mod draws the terminal alone; the desktop mod records what the apps draw
+  // the terminal alone; desktop/golden.mjs records what the apps draw
   const parts = ['terminal']
   const surfaceOf = name => partOf(name.split(' ')[1])
   const fileOf = name => path.join(TREES, `${name.replaceAll(' ', '_')}.json`)

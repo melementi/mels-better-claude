@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-// The desktop mod's settings window has no terminal parts: no Terminal tab, no Pictures switch
+// The settings window in an app has no terminal parts: no Terminal tab, no Pictures switch
 
 let kept = new Map<string, unknown>()
 let registered: { name: string; argumentHint?: string }[] = []

@@ -1,4 +1,4 @@
-// what the harness cases of both mods are written with (regress.mjs)
+// what the harness cases of both screens are written with (regress.mjs)
 import { S, st } from '../engine.mjs'
 
 // the build the cases run on, relative to engine.mjs

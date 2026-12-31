@@ -4,7 +4,7 @@ import { dimOn, hex, inkOn, parseOmarchy, planColor, planWord, rowColor, wordOn 
 import { live } from '../../hooks/shared/live'
 import type { AgentRun, Plan } from '../../types'
 
-// only a terminal reads an Omarchy theme, so the drawn cases are the CLI mod's; the code is shared and edited here,
+// only a terminal reads an Omarchy theme, so the drawn cases are in terminal/; the code is shared,
 // so what those cases pin is pinned on the functions too
 
 const theme = (accent: string, background: string, foreground: string, mode: string) => `accent = "${accent}"\nbackground = "${background}"\nforeground = "${foreground}"\nmode = "${mode}"\n`

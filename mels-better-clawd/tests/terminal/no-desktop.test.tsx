@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-// The terminal mod's settings window has nothing of the desktop: no Desktop tab, Backdrop, Context bar, Prompt cache,
+// The settings window in a terminal has nothing of the desktop: no Desktop tab, Backdrop, Context bar, Prompt cache,
 // You should know, or its model
 
 let registered: { name: string; argumentHint?: string }[] = []
@@ -41,7 +41,7 @@ test('the window has no Desktop tab; /better-clawd-settings desktop and backdrop
     // no Context bar, Prompt cache or You should know row
     expect(shown.filter(k => ['context', 'flag-cache', 'shouldKnow', 'flag-motion'].includes(k))).toEqual([])
   }
-  // Performance mode's line names no backdrop, which this mod does not have
+  // Performance mode's line names no backdrop, which a terminal does not have
   await $.command.run({ command: 'better-clawd-settings', args: 'progress' } as never)
   const words = (await ui.findAll({ type: 'Text' })).map(t => String(t.text ?? '')).join('|')
   expect(words).toContain('No animations: plain bars and agent rows|')

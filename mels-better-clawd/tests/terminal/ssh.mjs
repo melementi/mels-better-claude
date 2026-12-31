@@ -1,4 +1,4 @@
-// the terminal mod over SSH (and in Ghostty): shade, frames, notifications, copy, settings, reconnect, width
+// the terminal over SSH (and in Ghostty): shade, frames, notifications, copy, settings, reconnect, width
 import './home.mjs'
 import assert from 'node:assert/strict'
 import { boot } from '../engine.mjs'

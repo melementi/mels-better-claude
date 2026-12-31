@@ -177,7 +177,7 @@ test('a subagent task list does not take the bar', async ($, on) => {
 
 test('plan_progress tool is gone', async ($, on) => {
   engine(on)
-  // the only tool a mod hands the session is the terminal mod's list of steps
+  // the only tool a mod hands the session is the terminal's list of steps
   const registered: string[] = []
   on('tool.register', (_, e) => {
     registered.push(e.name)

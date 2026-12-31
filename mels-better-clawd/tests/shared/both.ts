@@ -15,7 +15,7 @@ const on = (homes: readonly Home[]) =>
         SURFACE = home
         return run(...given)
       })
-  }) as typeof once
+  }) as unknown as typeof once
 export const test = on(['desktop', 'terminal'])
 export const terminalTest = on(['terminal'])
 export const desktopTest = on(['desktop'])

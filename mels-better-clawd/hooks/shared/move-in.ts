@@ -83,7 +83,7 @@ async function joinCli($: EngineInterface): Promise<boolean> {
   for (const key of await $.store.keys()) if (!key.startsWith('plans:')) own[key] = await $.store.get(key)
   const next = joined(own, cli as Record<string, unknown> | null)
   for (const [key, value] of next) await $.store.set(key, value as never)
-  // whether the row that offered the terminal mod was put away
+  // a choice about a row that is gone: whether the one that offered the terminal mod was put away
   await $.store.delete('noticeOff')
   await $.store.set(MOVED, { store: true, cli: true })
   return next.length > 0

@@ -1080,7 +1080,7 @@ const C = {
     return [`strip at x ${x0}, ${dots} dots, ${out} outside`, dots > 50 && out === 0 && x0 <= 30]
   },
   async fold_comes_back_after_a_restart(E) {
-    // on the desktop (the terminal mod has its own): a restored bar keeps the choice but shows no button while it has no strips; its next agents arrive folded
+    // on the desktop (terminal/regress.mjs has the terminal's): a restored bar keeps the choice but shows no button while it has no strips; its next agents arrive folded
     const kept = new Map()
     const A = await boot(file, kept)
     await A.turnStart()
@@ -1897,7 +1897,7 @@ const C = {
   },
   async control_characters_never_reach_text_or_alt(E) {
     // an ANSI colour code's ESC, a bell, a C1 code or U+FFFF in a title, a note, a step or an agent's description never
-    // reaches a picture's alt text (the terminal's case is the CLI mod's)
+    // reaches a picture's alt text (the terminal's case is in terminal/)
     const bad = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFE\uFFFF]/
     await E.call({ id: 't', title: 'Build \u001b[31mred\u001b[0m', state: 'needs_input', note: 'Pick \u0007one\u009b2J', stages: [S('Make\u0007', st('Compile \u001b[1mall\uFFFF', 'active'), 'Test')] })
     await E.spawn('ag', 'Scan \u001b[33mlogs\u0007')
