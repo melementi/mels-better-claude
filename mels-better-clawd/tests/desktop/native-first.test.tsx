@@ -257,12 +257,12 @@ test('no wrap_up at all, or a subagent\'s: the card may show', async ($, on) => 
 
 test('a box that comes while the request is out: its answer is dropped', async ($, on) => {
   engine(on)
-  forkDelay = 80
+  forkDelay = 600
   await start($)
   await end($)
   expect(forks).toHaveLength(1)
   await wrapUp($, { ask: 'Commit it?', actions: [{ label: 'Commit' }] })
-  await wait(120)
+  await wait(700)
   expect([suggests, await hasCard($)]).toEqual([[], false])
 })
 
