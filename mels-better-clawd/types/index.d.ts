@@ -116,7 +116,7 @@ export type Tuning = {
   // the most suggestions on the card, and the most agent rows under one bar
   nextCount: number
   rowCount: number
-  flags: Record<'stepLooks' | 'agentLooks' | 'learn' | 'askAmber' | 'chimeAsk' | 'chimeDone' | 'modelColors' | 'stepLine' | 'agentsBar' | 'sideChat' | 'nextGhost' | 'nextActions' | 'voice' | 'motion' | 'hideAppList' | 'cache' | 'plain' | 'listSteps' | 'shortLine' | 'visuals' | 'visualsLocal' | 'shortReplies' | 'foldReplies', boolean>
+  flags: Record<'stepLooks' | 'agentLooks' | 'learn' | 'askAmber' | 'chimeAsk' | 'chimeDone' | 'modelColors' | 'stepLine' | 'agentsBar' | 'sideChat' | 'nextGhost' | 'nextActions' | 'voice' | 'motion' | 'hideAppList' | 'appShortReplies' | 'cache' | 'plain' | 'listSteps' | 'shortLine' | 'visuals' | 'visualsLocal' | 'shortReplies' | 'foldReplies', boolean>
 }
 // the side chat (hooks/shared/side-chat.tsx): its questions and answers, never part of the conversation
 // `about` is the note a question was asked about

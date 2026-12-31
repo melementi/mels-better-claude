@@ -96,7 +96,7 @@ With **Visuals** on (the default), parts of the conversation are drawn. Claude i
 
 On the Replies tab, under **Length**.
 
-- **Short replies** (on). A note asks for the answer first, then little: a few bullets or a small table, under 60 words outside tables. Errors, failed or untested things, warnings and decisions keep what you need to act. How Claude investigates and checks is not changed, but its final reply is written shorter, so the short one is what stays in the conversation. To get more, ask for detail or the full text.
+- **Short replies** (on in a terminal; in the apps a switch of its own on the Desktop tab, off). A note asks for the answer first, then little: a few bullets or a small table, under 60 words outside tables. Errors, failed or untested things, warnings and decisions keep what you need to act. How Claude investigates and checks is not changed, but its final reply is written shorter, so the short one is what stays in the conversation. To get more, ask for detail or the full text.
 - **Fold long replies** (off). The screen shows the beginning of a long reply, its code blocks and a short last paragraph, with `… N more lines, ctrl+o shows them` in between. The reply itself stays whole in the conversation.
 
 ## Ghostty and SSH

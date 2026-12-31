@@ -313,7 +313,7 @@ With Haiku, Sonnet, Opus or Fable picked for Next steps, You should know or the 
 
 Those prompts, messages, descriptions and search texts are free text and may quote anything, a command or a path among it. What looks like a password, token or key is taken out first, but that is a net with holes: if your agents' prompts must not reach another request, turn the looks off. A Bash command or a call's result is never sent.
 
-**Context.** Every session gets the short description of the reference skill (about 150 tokens). The app gets nothing else: the mod adds nothing to the system prompt. A terminal session also gets the `steps` tool (about 120 tokens, while **Always list steps** is on) and notes beside your prompts, sized here at 4 characters a token:
+**Context.** Every session gets the short description of the reference skill (about 150 tokens). The app gets nothing else unless you turn on **Short replies** on the Desktop tab (about 260 tokens with the 1st and every 10th prompt). A terminal session also gets the `steps` tool (about 120 tokens, while **Always list steps** is on) and notes beside your prompts, sized here at 4 characters a token:
 
 | Note (terminal) | With the 1st and every 10th prompt | With the others |
 |---|---|---|
@@ -327,7 +327,7 @@ The notes go with prompts and not in the system prompt, which mods cannot add to
 
 ## Display profiles
 
-The terminal has one profile, set in the **Terminal** tab of the settings window; the desktop app and mobile share another, set in the **Desktop** tab. Clean also hides calls that failed or were refused, so use it only where you trust what runs without asking. Everything here changes the drawing alone: the stored conversation, permission dialogs and what the model reads stay as they are, and in a terminal `ctrl+o` always shows every row.
+The terminal has one profile, set in the **Terminal** tab of the settings window; the desktop app and mobile share another, set in the **Desktop** tab. The Desktop tab also has **Short replies** (off), which is no part of the profile: it asks Claude for the answer first and little else, in app sessions. Clean also hides calls that failed or were refused, so use it only where you trust what runs without asking. Everything here changes the drawing alone: the stored conversation, permission dialogs and what the model reads stay as they are, and in a terminal `ctrl+o` always shows every row.
 
 | Setting | Clean | Balanced | Full (default) |
 |---|---|---|---|

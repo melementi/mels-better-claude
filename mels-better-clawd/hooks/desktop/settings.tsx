@@ -41,7 +41,7 @@ export async function appSections($: EngineInterface): Promise<Section[]> {
       extra: 1.15,
     },
     motionRow($, backdrop),
-  ])
+  ], [flagRow($, 'appShortReplies', 'Short replies', 'Asks Claude for the answer first and little else. Counts from your next message on')])
 }
 
 // the picture list, a row each; a press shows the picture at once, so the list is also the preview

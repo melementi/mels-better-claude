@@ -9,6 +9,7 @@ import { SIDE_PANE, renderSide } from './shared/side-chat'
 import { drawSidePanel, forgetClosed, sideClosed } from './desktop/side-panel'
 import { drawNextCard } from './desktop/next-card'
 import { appTookList, keepsList, listAnswer, refusedMove } from './desktop/app-list'
+import { appNotesFor } from './desktop/notes'
 import { clearBox, guardBox, restoreBox } from './desktop/native-box'
 import { readTuning } from './shared/tuned'
 import { moveIn } from './shared/move-in'
@@ -181,7 +182,7 @@ export const register: Register = (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     if (!live.isStarted) return next(e)
     await submitted($, e)
-    const notes = live.isTerminal ? await notesFor($, e).catch(() => []) : []
+    const notes = await (live.isTerminal ? notesFor($, e) : appNotesFor($, e)).catch(() => [])
     return next(notes.length === 0 ? e : { ...e, context: [...(e.context ?? []), ...notes] })
   })
 

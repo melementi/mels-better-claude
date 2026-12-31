@@ -1,35 +1,20 @@
-// What Claude is told beside the person's prompts. Each note goes whole with the first prompt it applies to and every tenth
-// after it: a compaction drops it, and nothing tells of one (Claude Code skips session.compact on a managed computer, as it
-// does a mod's part of the system prompt).
+// What Claude is told beside the person's prompts in a terminal; shared/due.ts says when.
 import type { EngineInterface, Events } from 'claude-code'
+import { countFor, isDue } from '../shared/due'
+import { isPersonsPrompt } from '../shared/prompts'
 import { tuned } from '../shared/tuned'
-import { REPLY_NOTE } from './reply-note'
+import { REPLY_NOTE } from '../shared/reply-note'
 import { visualsNote } from './visuals'
-import { NOTE, SHORT_NOTE, isPersonsPrompt, wantsSteps } from './steps'
-
-const EVERY = 10
-const sent = new Map<string, number>()
-let session = ''
+import { NOTE, SHORT_NOTE, wantsSteps } from './steps'
 
 export async function notesFor($: EngineInterface, e: Parameters<Events['prompt.submit']>[1]): Promise<string[]> {
   if (!isPersonsPrompt(e)) return []
-  const id = await $.session.id()
-  if (id !== session) {
-    session = id
-    sent.clear()
-  }
-  // a note not wanted now starts over when it is again
-  const due = (key: string, isWanted: boolean) => {
-    const n = sent.get(key) ?? 0
-    if (isWanted) sent.set(key, n + 1)
-    else sent.delete(key)
-    return isWanted && n % EVERY === 0
-  }
+  await countFor($)
   const hasSteps = await wantsSteps($)
   const visuals = await visualsNote($).catch(() => null)
   return [
-    due('steps', hasSteps) ? NOTE : hasSteps ? SHORT_NOTE : null,
-    due('replies', tuned().flags.shortReplies) ? REPLY_NOTE : null,
-    visuals && due(visuals.key, true) ? visuals.text : null,
+    isDue('steps', hasSteps) ? NOTE : hasSteps ? SHORT_NOTE : null,
+    isDue('replies', tuned().flags.shortReplies) ? REPLY_NOTE : null,
+    visuals && isDue(visuals.key, true) ? visuals.text : null,
   ].filter(note => note !== null)
 }

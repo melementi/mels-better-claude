@@ -63,6 +63,8 @@ export const DEFAULT_TUNING: Tuning = {
     motion: false,
     // the app's own task list is left out, as the bar shows its steps (desktop/app-list.ts)
     hideAppList: false,
+    // the note that asks for short replies, in app sessions (desktop/notes.ts); shortReplies is the terminal's
+    appShortReplies: false,
     cache: true,
     // Performance mode: nothing the mod draws is animated; the bars and agent rows are plain, a backdrop stands still
     plain: false,

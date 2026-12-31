@@ -5,7 +5,7 @@
 import { atom, read } from 'claude-code'
 import type { EngineInterface, Events } from 'claude-code'
 import { CLI_NAME } from '../name'
-import { endsAsking, isPersons } from '../shared/events'
+import { endsAsking } from '../shared/events'
 import { mirrorList } from '../shared/runs'
 import { masked } from '../shared/scout'
 import type { SettingRow } from '../shared/settings-rows'
@@ -58,10 +58,6 @@ export async function syncSteps($: EngineInterface) {
   if ((await $.env.get('CLAUDE_CODE_ENABLE_TODO_TOOLS').catch(() => undefined)) === '1') await $.env.set('CLAUDE_CODE_ENABLE_TODO_TOOLS', undefined).catch(() => {})
   await $.env.set('MELS_BETTER_CLAWD_TODO_TOOLS', undefined).catch(() => {})
 }
-
-// only the person's own prompts that start a turn get a note
-export const isPersonsPrompt = (e: Parameters<Events['prompt.submit']>[1]) =>
-  !e.command && !e.isMeta && e.turnId === undefined && (e.text ?? '').trim() !== '' && isPersons(e.origin as { kind: string; name?: string })
 
 export async function wantsSteps($: EngineInterface): Promise<boolean> {
   if (!tuned().flags.listSteps || !(await read($, isOpen)) || !(await profileOf($, 'terminal')).bars) return false

@@ -80,7 +80,7 @@ export const progressPage = (sections: readonly Section[]): Page => ({
 export const appPage = (sections: readonly Section[]): Page => ({
   cards: deal(sections, [
     { key: 'preset', title: 'Preset', rows: ['app-preset'] },
-    { key: 'talk', title: 'Conversation', rows: ['app-tools', 'app-failed', 'app-notes', 'app-notices'] },
+    { key: 'talk', title: 'Conversation', rows: ['app-tools', 'app-failed', 'app-notes', 'app-notices', 'flag-appShortReplies'] },
     { key: 'bars', title: 'Bars and footer', rows: ['app-bars', 'app-agents', 'app-sudo'] },
     { key: 'backdrop', title: 'Backdrop', rows: ['app-backdrop', 'flag-motion'] },
   ]),
