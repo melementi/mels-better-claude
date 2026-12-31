@@ -1,5 +1,5 @@
 import type { EngineInterface } from 'claude-code'
-import { live } from '../shared/live'
+import { isNextHere, live } from '../shared/live'
 import { DEFAULT_TUNING, levelOf, modelOf } from '../shared/tuning'
 import type { Duty } from '../shared/tuning'
 import { tuned, setTuning } from '../shared/tuned'
@@ -127,7 +127,7 @@ function notesOn(duty: Duty): string[] {
 export function modelPage($: EngineInterface, same: string, hasNotes: boolean): Page {
   const t = tuned()
   const best = DEFAULT_TUNING
-  const isNextOn = live.nextStepsMode === 'apps' || live.nextStepsMode === 'everywhere'
+  const isNextOn = isNextHere()
   const isOn: Record<Duty, boolean> = { looks: live.isGuessing, know: live.isKnowOn, chat: t.flags.sideChat, next: isNextOn, agent: isNextOn && t.flags.nextActions }
   const turnOn: Record<Duty, () => Promise<unknown>> = {
     looks: () => setChoice($, TIME_GUESS, true),

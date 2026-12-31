@@ -3,13 +3,14 @@ const fs = require('fs')
 const path = require('path')
 const esbuild = require('esbuild')
 const [src, out] = process.argv.slice(2)
-// the stub lies beside the first output
-const stub = path.join(path.dirname(out), 'stub.mjs')
+// the stub lies beside the first output, else beside this script: the tests compile into a folder of its own (built/), as
+// a compiled hooks/terminal/x.mjs would else be written over a script tests/terminal/x.mjs
+const stub = [path.dirname(out), __dirname].map(dir => path.resolve(dir, 'stub.mjs')).find(f => fs.existsSync(f)) ?? path.resolve(path.dirname(out), 'stub.mjs')
 const done = new Set()
 // each file is written where it lies from the first one, so a file in a subfolder stays in that subfolder
 const outputOf = from => (path.resolve(from) === path.resolve(src) ? out : path.join(path.dirname(out), path.relative(path.dirname(src), from).replace(/\.tsx?$/, '.mjs')))
 const importPath = (from, to) => {
-  const rel = path.relative(path.dirname(from), to).split(path.sep).join('/')
+  const rel = path.relative(path.resolve(path.dirname(from)), path.resolve(to)).split(path.sep).join('/')
   return rel.startsWith('../') ? rel : `./${rel}`
 }
 function build(from) {

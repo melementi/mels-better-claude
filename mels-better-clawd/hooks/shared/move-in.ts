@@ -9,7 +9,8 @@ import { joined } from './join-cli'
 // what has been moved over, so each move happens once: a choice made later is not taken back
 const MOVED = 'moved'
 // cli: the terminal mod's store was joined to this one (join-cli.ts)
-type Moved = { store?: true; cli?: true }
+// next: its file could not be read yet, and Next steps was settled without it
+type Moved = { store?: true; cli?: true; next?: true }
 
 // <config folder>/plugins/cache/<marketplace>/<plugin>/<version> -> where the stores are, and the marketplace
 export function storePlace(root: string): { folder: string; market: string } | null {
@@ -41,7 +42,12 @@ async function movedSoFar($: EngineInterface): Promise<Moved> {
 export async function storePaths($: EngineInterface): Promise<(mod: string) => string | null> {
   const place = storePlace($.plugin.root)
   if (!place) return () => null
-  const files = (await $.fs.list(place.folder)).filter(f => f.kind === 'file').map(f => f.name)
+  // no folder yet on a new computer: no store either
+  const all = await $.fs.list(place.folder).catch((err: unknown) => {
+    if (/ENOENT/.test(String(err))) return []
+    throw err
+  })
+  const files = all.filter(f => f.kind === 'file').map(f => f.name)
   return mod => {
     const name = files.find(n => n.startsWith(`${mod}_${place.market}-`) && n.endsWith('.json'))
     return name ? `${place.folder}/${name}` : null
@@ -54,14 +60,24 @@ async function storeOf($: EngineInterface, from: readonly string[]): Promise<str
   return path ? $.fs.read(path) : null
 }
 
+// what a store holds besides choices: saved bars and marks
+const isChoice = (key: string) => key !== MOVED && key !== 'noticeOff' && key !== 'closed' && !key.startsWith('plans:')
+
 // true when something was taken over. A key this store already has stays. With the old file damaged nothing is marked,
 // so the next start tries again
 export async function moveIn($: EngineInterface, from: readonly string[]): Promise<boolean> {
   if (!storePlace($.plugin.root)) return false
-  if ((await movedSoFar($)).store) return joinCli($)
+  const have = new Set(await $.store.keys())
+  // choices without a mark: a version that never got to mark them, or a first move cut off half way
+  if ((await movedSoFar($)).store || [...have].some(isChoice)) return joinCli($, from)
   const text = await storeOf($, from)
   if (text !== null && !objectIn(text)) return false
-  const have = new Set(await $.store.keys())
+  const isTaken = await takeMissing($, text, have)
+  await $.store.set(MOVED, { store: true, cli: true })
+  return isTaken
+}
+
+async function takeMissing($: EngineInterface, text: string | null, have: ReadonlySet<string>): Promise<boolean> {
   let isTaken = false
   for (const [key, value] of heldIn(text ?? '{}')) {
     if (key === MOVED || have.has(key)) continue
@@ -69,22 +85,25 @@ export async function moveIn($: EngineInterface, from: readonly string[]): Promi
     const { isSet } = await $.store.set(key, value as never, { ifVersion: 0 })
     isTaken ||= isSet
   }
-  await $.store.set(MOVED, { store: true, cli: true })
   return isTaken
 }
 
-// a store this mod had before the terminal's part came back to it: the terminal mod's choices are laid over it, once
-async function joinCli($: EngineInterface): Promise<boolean> {
-  if ((await movedSoFar($)).cli) return false
+// a store with choices from before the terminal's part came back to the mod: the terminal mod's are laid over it, once
+async function joinCli($: EngineInterface, from: readonly string[]): Promise<boolean> {
+  const moved = await movedSoFar($)
+  if (moved.cli) return false
+  const isTaken = moved.store ? false : await takeMissing($, await storeOf($, from.filter(mod => mod !== CLI_NAME)), new Set(await $.store.keys()))
   const text = await storeOf($, [CLI_NAME])
   const cli = text === null ? null : objectIn(text)
-  if (text !== null && !cli) return false
+  // a damaged file is tried again at the next start; where Next steps was on goes by this store alone meanwhile, once
+  const isDamaged = text !== null && !cli
+  if (isDamaged && moved.next) return isTaken
   const own: Record<string, unknown> = {}
   for (const key of await $.store.keys()) if (!key.startsWith('plans:')) own[key] = await $.store.get(key)
   const next = joined(own, cli as Record<string, unknown> | null)
   for (const [key, value] of next) await $.store.set(key, value as never)
   // a choice about a row that is gone: whether the one that offered the terminal mod was put away
   await $.store.delete('noticeOff')
-  await $.store.set(MOVED, { store: true, cli: true })
-  return next.length > 0
+  await $.store.set(MOVED, { store: true, ...(isDamaged ? { next: true } : { cli: true }) })
+  return isTaken || next.length > 0
 }

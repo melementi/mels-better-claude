@@ -13,6 +13,8 @@ type Held = Record<string, unknown>
 
 // the features only a terminal has
 const TERMINAL_FLAGS: readonly Flag[] = ['listSteps', 'shortLine', 'visuals', 'visualsLocal', 'shortReplies', 'foldReplies', 'voice']
+// and those only an app has: the terminal mod's store may still hold what the one mod before both had there
+const APP_FLAGS: readonly Flag[] = ['motion', 'cache']
 const TERMINAL_KEYS = ['shade', 'promptButtons']
 // on by default, so off is what somebody chose
 const SHARED_SWITCHES = ['autoclose', 'sounds', 'timeGuess']
@@ -31,7 +33,7 @@ export function joinTuning(own: Tuning, cli: Tuning): Tuning {
     pace: pick(own.pace, cli.pace, d.pace),
     nextCount: pick(own.nextCount, cli.nextCount, d.nextCount),
     rowCount: pick(own.rowCount, cli.rowCount, d.rowCount),
-    flags: Object.fromEntries((Object.keys(d.flags) as Flag[]).map(k => [k, TERMINAL_FLAGS.includes(k) ? cli.flags[k] : pick(own.flags[k], cli.flags[k], d.flags[k])])) as Tuning['flags'],
+    flags: Object.fromEntries((Object.keys(d.flags) as Flag[]).map(k => [k, TERMINAL_FLAGS.includes(k) ? cli.flags[k] : APP_FLAGS.includes(k) ? own.flags[k] : pick(own.flags[k], cli.flags[k], d.flags[k])])) as Tuning['flags'],
   }
 }
 

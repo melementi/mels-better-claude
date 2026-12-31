@@ -33,7 +33,7 @@ const is = (got, want, what = '') => {
 
 // typst: (argv, init) => { exitCode, stderr, png, ms }
 async function boot({ typst = () => ({}), env = {}, root = '/plugin', commands = [], files = {}, cell, isLinked = false } = {}) {
-  const mod = await import(`./terminal/drawings.mjs?n=${Math.random()}`)
+  const mod = await import(`../built/terminal/drawings.mjs?n=${Math.random()}`)
   const disk = new Map(Object.entries({ '/bin/typst': 'x', '/proc/self': 'x', [`${root}/render/draw.typ`]: 'DRAW', [`${root}/render/image.typ`]: 'IMAGE', ...files }))
   const vars = { PATH: '/bin', HOME: '/home/me', TERM: 'xterm-256color', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1', ...env }
   const runs = []
@@ -230,7 +230,7 @@ await test('on Windows no shell runs, and Typst goes by its full path', async ()
 // ---- The page itself, with the real Typst
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const render = path.join(here, '..', 'render')
+const render = path.join(here, '../../render')
 if (spawnSync('typst', ['--version']).status !== 0) console.log('skip the page itself: no typst on the PATH')
 else {
   const dir = mkdtempSync(path.join(tmpdir(), 'drawings-'))

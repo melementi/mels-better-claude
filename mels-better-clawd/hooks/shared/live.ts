@@ -82,6 +82,9 @@ export const live = {
   words: {} as Words,
 }
 
+// whether suggestions are asked for in this session
+export const isNextHere = () => live.nextStepsMode === 'everywhere' || live.nextStepsMode === (live.isTerminal ? 'terminal' : 'apps')
+
 // what differs between a terminal's session and an app's, once session.start says which it is
 export function lead(isTerminal: boolean) {
   live.isTerminal = isTerminal

@@ -2,3 +2,4 @@ node_modules/
 mels-better-clawd/.claude-plugin/types/
 mels-better-clawd/tsconfig.json
 **/tests/.golden/
+mels-better-clawd/tests/built/

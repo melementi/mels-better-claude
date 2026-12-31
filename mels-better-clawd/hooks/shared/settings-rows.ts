@@ -1,7 +1,7 @@
 import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 import { NAME } from '../name'
-import { live } from './live'
+import { isNextHere, live } from './live'
 import { readWords } from './words'
 import { getKnown, trialText } from './history'
 import { AUTO, DEFAULT_TUNING, DUTIES, MODELS, EFFORTS, PACES, ROW_COUNTS, COUNTS, levelOf, modelOf } from './tuning'
@@ -150,7 +150,7 @@ export function effortNote(duty: Duty): string {
 // the model and the effort of every request the mod makes
 export function modelSections($: EngineInterface, duties: readonly Duty[] = DUTIES): Section[] {
   const t = tuned()
-  const isLive: Record<Duty, boolean> = { looks: live.isGuessing, next: live.nextStepsMode !== 'off', know: live.isKnowOn, chat: t.flags.sideChat, agent: live.nextStepsMode !== 'off' && t.flags.nextActions }
+  const isLive: Record<Duty, boolean> = { looks: live.isGuessing, next: isNextHere(), know: live.isKnowOn, chat: t.flags.sideChat, agent: isNextHere() && t.flags.nextActions }
   return duties.map(duty => {
     const [head, about, off] = DUTY_HEAD[duty]
     const held = t.duties[duty]

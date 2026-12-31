@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { cellText, columnsOf } from '../../hooks/shared/columns'
 
 // only a terminal draws these measures into cells, so the drawn cases are in terminal/; the code is shared
-// here, so what those cases pin is pinned on the functions too
+// so what those cases pin is pinned on the functions too
 
 test('a title takes the columns the engine gives its Text, wide characters and emoji two', () => {
   const titles = [

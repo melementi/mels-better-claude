@@ -87,7 +87,7 @@ export async function drawSidePanel($: EngineInterface, e: RenderInput<'Pane'>) 
       {list.length === 0 ? (
         <Box flexDirection="column" gap="xs">
           <Text size="heading" weight="semibold">Ask on the side</Text>
-          <Text dimColor wrap="wrap">Claude answers from this conversation. Nothing here reaches it, and no tool runs. Closing the pane ends the side chat.</Text>
+          <Text dimColor wrap="wrap">{`Claude answers from this conversation. Nothing here reaches it, and no tool runs.${live.isTerminal ? '' : ' Closing the pane ends the side chat.'}`}</Text>
           {closed.length > 0 ? (
             <Box flexDirection="row" marginTop={1}>
               <Button key="side-reopen" label="Reopen the last side chat" onPress={() => {

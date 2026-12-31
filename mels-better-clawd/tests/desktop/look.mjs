@@ -18,7 +18,7 @@ const items = (n, names) => names.map((content, i) => ({ content, status: i < n 
 const NAMES = SAID.steps
 
 async function busy() {
-  const E = await boot('./register.mjs')
+  const E = await boot('./built/register.mjs')
   await E.sessionStart(); await E.turnStart()
   await E.updatePlan({ scope: 'first_task', intro: 'I will rework the progress bars and deploy them.', items: items(0, NAMES) })
   await wait(E, 60); await E.updatePlan({ advance: true }); await wait(E, 110); await E.updatePlan({ advance: true })
@@ -30,21 +30,21 @@ async function busy() {
   return E
 }
 async function batch() {
-  const E = await boot('./register.mjs')
+  const E = await boot('./built/register.mjs')
   await E.sessionStart(); await E.turnStart()
   for (const [i, d] of Object.keys(SAID.agents).entries()) await E.spawn(`b${i}`, d, undefined, ['claude-opus-5-6', 'claude-sonnet-5-6'][i % 2])
   await wait(E, 45); await E.turnComplete('b0', 'error'); await wait(E, 3)
   return E
 }
 async function ended() {
-  const E = await boot('./register.mjs')
+  const E = await boot('./built/register.mjs')
   await E.sessionStart(); await E.turnStart()
   await E.updatePlan({ intro: 'Tidy the notes', items: items(1, ['Read', 'Write', 'Tell']) }); await wait(E, 95)
   await E.updatePlan({ items: items(3, ['Read', 'Write', 'Tell']) })
   return E
 }
 async function asking() {
-  const E = await boot('./register.mjs')
+  const E = await boot('./built/register.mjs')
   await E.sessionStart(); await E.turnStart()
   await E.updatePlan({ intro: 'Pick a design', items: items(1, NAMES.slice(0, 4)) }); await wait(E, 50)
   await E.stop('Which one?')

@@ -2,7 +2,7 @@
 import { S, st } from '../engine.mjs'
 
 // the build the cases run on, relative to engine.mjs
-export const file = process.argv[2] ?? './register.mjs'
+export const file = process.argv[2] ?? './built/register.mjs'
 // the cases that read the source read these, whatever build the cases run on
 export const ENTRY = new URL('../../hooks/register.tsx', import.meta.url)
 // the widths the 2.1 formula gave the Stays for cells, by language (measured on 2.1's build)

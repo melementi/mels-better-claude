@@ -174,7 +174,37 @@ test('a joining cut off half way comes to the same, and a damaged terminal store
     await moveIn(f.$, NAMES)
     expect(Object.fromEntries([...f.store].sort())).toEqual(Object.fromEntries([...whole.store].sort()))
   }
+  // meanwhile Next steps already stays with the app, and a choice made since holds
   const bad = fake({ own, files: { [fileOf(CLI)]: '{"a":' } })
+  await moveIn(bad.$, NAMES)
+  expect([bad.store.get('nextSteps'), bad.store.get('moved')]).toEqual(['apps', { store: true, next: true }])
+  bad.store.set('nextSteps', 'everywhere')
   expect(await moveIn(bad.$, NAMES)).toBe(false)
-  expect(bad.store.get('moved')).toEqual({ store: true })
+  expect(bad.store.get('nextSteps')).toBe('everywhere')
+  bad.files[fileOf(CLI)] = held({ nextSteps: 'terminal', shade: 'dark' })
+  expect(await moveIn(bad.$, NAMES)).toBe(true)
+  expect([bad.store.get('nextSteps'), bad.store.get('shade'), bad.store.get('moved')]).toEqual(['everywhere', 'dark', { store: true, cli: true }])
+})
+
+test('what the terminal mod still held of an app\'s switches does not come back', async () => {
+  const f = fake({ own: { moved: { store: true }, tuning2: { v: 2, flags: { motion: false, cache: true } } }, files: { [fileOf(CLI)]: held({ tuning2: { v: 2, flags: { motion: true, cache: false } } }) } })
+  await moveIn(f.$, NAMES)
+  const { flags } = f.store.get('tuning2') as { flags: Record<string, boolean> }
+  expect([flags.motion, flags.cache]).toEqual([false, true])
+})
+
+test('choices that were never marked are joined all the same', async () => {
+  const f = fake({ own: { nextSteps: 'everywhere', view: { app: { tools: 'compact' } } }, files: { [fileOf(CLI)]: held({ nextSteps: 'off', view: { terminal: { tools: 'hidden' } } }), [fileOf('mels-better-claude')]: held({ autoclose: false }) } })
+  expect(await moveIn(f.$, NAMES)).toBe(true)
+  const view = f.store.get('view') as Record<string, { tools: string }>
+  expect([f.store.get('nextSteps'), view.terminal!.tools, view.app!.tools, f.store.get('autoclose')]).toEqual(['apps', 'hidden', 'compact', false])
+})
+
+test('a new computer without a store folder is marked at once, so what is chosen there stays as chosen', async () => {
+  const f = fake()
+  ;(f.$ as unknown as { fs: { list: unknown } }).fs.list = async () => { throw new Error('ENOENT: no such file or directory') }
+  expect(await moveIn(f.$, NAMES)).toBe(false)
+  f.store.set('nextSteps', 'everywhere')
+  expect(await moveIn(f.$, NAMES)).toBe(false)
+  expect(f.store.get('nextSteps')).toBe('everywhere')
 })
