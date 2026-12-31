@@ -58,6 +58,17 @@ test('what the person did not type, and a run no app shows, get no note', async 
   expect(notes()).toEqual([0, 0])
 })
 
+test('an app that shows the session only after the first prompt gets the note with the next one', async ($, on) => {
+  const surfaces: string[] = []
+  engine(on, flags({ appShortReplies: true }), surfaces)
+  await start($, undefined)
+  await ask($)
+  surfaces.push('desktop')
+  await ask($)
+  await ask($)
+  expect(notes()).toEqual([0, 1, 0])
+})
+
 test('each screen has its own switch', async ($, on) => {
   engine(on, flags({ appShortReplies: false, shortReplies: true }))
   await start($)
