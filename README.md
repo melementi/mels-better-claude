@@ -183,7 +183,7 @@ In the app the settings stand in cards: Appearance, Footer, Agents, Finished bar
 | Always list steps (terminal) | On | Claude keeps a list of steps on jobs of three or more, which fills the bar (see [Where the bars come from](docs/reference.md#where-the-bars-come-from)) |
 | Line for small jobs (terminal) | On | [One line](docs/reference.md#the-line-for-small-jobs) while a job has no list |
 | Step at work | On | The line under a bar for the current step |
-| Hide the app's task list (desktop app) | Off | The app draws a list of its own from Claude's `update_plan` calls. On, the mod answers those calls itself and only the bar shows the steps. It holds from the next list on, and not while the bars are hidden. The next-step box stays. The app's answer to these calls can name buttons (commit, pull request) for Claude to offer at the end; with the list hidden Claude is not told of them |
+| Hide the app's task list (desktop app) | Off | The app draws a list of its own from Claude's `update_plan` calls. On, the mod answers those calls itself and only the bar shows the steps. It counts from the next list on. A list that starts while the bars are hidden stays with the app; if you close or hide the bar in the middle of a list, its steps show again with the next one. The next-step box stays. The app's answer to these calls can name buttons (commit, pull request) for Claude to offer at the end; with the list hidden Claude is not told of them |
 | Agents bar | On | A bar for agents that work outside a task list |
 | Most agent rows | 5 | Under one bar: 3, 5 or 8 |
 | Auto-close | On | A finished bar leaves on its own |

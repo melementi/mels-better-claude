@@ -3,6 +3,7 @@
 // list. What is lost with it: the app's answer may name buttons Claude could offer at the turn's end.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
+import { isFinished } from '../shared/plan-model'
 import { SESSION_ID } from '../shared/tasklist'
 import { tuned } from '../shared/tuned'
 import { profileOf } from '../shared/view'
@@ -21,23 +22,48 @@ const isStep = (it: unknown) => {
 }
 // a call the app would refuse goes to the app, which says what is wrong with it
 const isList = (e: Call) => Array.isArray(e.items) && e.items.length > 0 && e.items.every(isStep)
-const isMove = (e: Call) => e.items === undefined && (e.advance === true || Array.isArray(e.done) || Number.isInteger(e.start))
+const isMove = (e: Call) => e.items === undefined && [e.advance, e.done, e.start].some(v => v !== undefined)
 
-// whether the mod keeps the list of this call from the app. A list nobody would see otherwise stays the app's
+async function stepsOf($: EngineInterface) {
+  return (await read($, plans)).find(p => p.id === SESSION_ID)?.stages.flatMap(s => s.steps)
+}
+const say = (text: string) => ({ result: [{ type: 'text' as const, text }] })
+
+// whether the mod keeps the list of this call from the app. A list nobody would see otherwise stays the app's; bars put
+// away come back by themselves with a new bar
 export async function keepsList($: EngineInterface, e: Call): Promise<boolean> {
   if (e.agentId) return false
   if (isMove(e)) return read($, hasOwnList)
-  const keeps = isList(e) && tuned().flags.hideAppList && (await read($, isOpen)) && (await profileOf($, 'app')).bars
-  // one the app refuses changes nothing: the list before it goes on
-  const isTaken = isList(e) || (Array.isArray(e.items) && e.items.length === 0)
-  if (isTaken && (await read($, hasOwnList)) !== keeps) await update($, hasOwnList, () => keeps)
-  return keeps
+  if (!isList(e) || !tuned().flags.hideAppList || !(await profileOf($, 'app')).bars) return false
+  if (!(await read($, isOpen)) && (await stepsOf($))) return false
+  if (!(await read($, hasOwnList))) await update($, hasOwnList, () => true)
+  return true
+}
+
+// the app took a list: its moves are the app's from here on. One it refused leaves the list before it as it was
+export async function appTookList($: EngineInterface, e: Call, ran: { deny?: unknown; isError?: boolean }) {
+  if (e.agentId || !Array.isArray(e.items) || ran.deny !== undefined || ran.isError === true) return
+  if (await read($, hasOwnList)) await update($, hasOwnList, () => false)
+}
+
+// a move that names no step of the list changes nothing, and Claude is told, as the app would. With the bar closed by the
+// person there is nothing to measure it by
+export async function refusedMove($: EngineInterface, e: Call) {
+  if (!isMove(e)) return null
+  const count = (await stepsOf($))?.length
+  if (!count) return null
+  const isNumber = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= count
+  const done = e.done === undefined ? [] : Array.isArray(e.done) ? (e.done as unknown[]) : [null]
+  const isGood = done.every(isNumber) && (e.start === undefined || isNumber(e.start)) && (e.advance === true || done.length > 0 || e.start !== undefined)
+  return isGood ? null : { ...say(`Nothing changed: done and start take step numbers from 1 to ${count}, advance takes true.`), isError: true }
 }
 
 // what the app says to such a call, from the bar as it stands after it
 export async function listAnswer($: EngineInterface, e: Call) {
-  const steps = (await read($, plans)).find(p => p.id === SESSION_ID)?.stages.flatMap(s => s.steps) ?? []
-  const at = steps.findIndex(st => st.status === 'active')
-  const text = Array.isArray(e.items) ? `Plan shown (${e.items.length} steps).` : at < 0 ? 'Plan updated.' : `Plan updated: step ${at + 1} of ${steps.length} is in progress.`
-  return { result: [{ type: 'text' as const, text }] }
+  // the bar has the call already: a failed look at it must not send the call on
+  const steps = (await stepsOf($).catch(() => undefined)) ?? []
+  const active = steps.flatMap((st, i) => (st.status === 'active' ? [i + 1] : []))
+  if (Array.isArray(e.items)) return say(`Plan shown (${e.items.length} steps).${active.length > 1 ? ' Keep only one step in_progress.' : ''}`)
+  if (active.length > 0) return say(`Plan updated: step ${active.join(', ')} of ${steps.length} is in progress.`)
+  return say(steps.length > 0 && steps.every(st => isFinished(st.status)) ? 'Plan updated: every step is done.' : 'Plan updated.')
 }

@@ -30,8 +30,8 @@ function engine(on: On, held: Record<string, unknown> = hidden(true)) {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.surfaces', () => ({ value: ['desktop'] as never }))
   on('agent.list', () => ({ value: [] as never }))
-  // the app: what reaches it, it draws; a status it does not know it refuses
-  on('tool.call', (_, e) => (heard.push(e as never), { result: [{ type: 'text', text: 'the app' }], ...(JSON.stringify(e).includes('doing') ? { isError: true } : {}) }) as never)
+  // the app: what reaches it, it draws; a status it does not know and an empty list it refuses
+  on('tool.call', (_, e) => (heard.push(e as never), { result: [{ type: 'text', text: 'the app' }], ...(/doing|"items":\[\]/.test(JSON.stringify(e)) ? { isError: true } : {}) }) as never)
 }
 const start = ($: Engine, surface = 'desktop') => $.session.start({ cwd: '/', surface, isInteractive: true } as never)
 const said = async ($: Engine, input: Record<string, unknown>) => ((await $.tool.call({ tool: PLAN, ...input } as never)) as { result: { text: string }[] }).result[0]!.text
@@ -52,7 +52,7 @@ test('on, no call reaches the app, the bar moves and Claude hears what the app w
   await start($)
   expect(await said($, { items: ITEMS, scope: 'first_task' })).toBe('Plan shown (2 steps).')
   expect(await said($, { advance: true })).toBe('Plan updated: step 2 of 2 is in progress.')
-  expect(await said($, { done: [2] })).toBe('Plan updated.')
+  expect(await said($, { done: [2] })).toBe('Plan updated: every step is done.')
   expect(heard).toEqual([])
   expect(steps()).toEqual(['One done', 'Two done'])
 })
@@ -72,10 +72,35 @@ test('a subagent\'s list, a call the app would refuse, and a session in a termin
   expect(await said($, { items: ITEMS, agentId: 'a1' })).toBe('the app')
   expect(await said($, { items: ITEMS })).toBe('Plan shown (2 steps).')
   expect(await said($, { items: [{ content: 'One', status: 'doing' }] })).toBe('the app')
+  expect(await said($, { items: [] })).toBe('the app')
   // the list before it goes on
   expect(await said($, { advance: true })).toBe('Plan updated: step 2 of 2 is in progress.')
   await start($, 'terminal')
   expect(await said($, { items: ITEMS })).toBe('the app')
+})
+
+test('a move that names no step changes nothing and says so', async ($, on) => {
+  engine(on)
+  await start($)
+  await said($, { items: ITEMS })
+  for (const move of [{ done: [9] }, { start: 0 }, { done: [] }, { start: 'two' }, { advance: true, done: [3] }]) {
+    const ran = (await $.tool.call({ tool: PLAN, ...move } as never)) as { isError?: boolean; result: { text: string }[] }
+    expect(ran.isError).toBe(true)
+    expect(ran.result[0]!.text).toContain('from 1 to 2')
+  }
+  expect(steps()).toEqual(['One active', 'Two pending'])
+  expect(await said($, { done: [1], start: 2 })).toBe('Plan updated: step 2 of 2 is in progress.')
+  expect(heard).toEqual([])
+})
+
+test('bars put away: a list for a bar there is stays the app\'s, a new bar brings them back and is the mod\'s', async ($, on) => {
+  engine(on)
+  await start($)
+  await $.command.run({ command: 'better-clawd', args: '' } as never)
+  expect(await said($, { items: ITEMS })).toBe('Plan shown (2 steps).')
+  await $.command.run({ command: 'better-clawd', args: '' } as never)
+  expect(await said($, { items: ITEMS, scope: 'continuation' })).toBe('the app')
+  expect(await said($, { advance: true })).toBe('the app')
 })
 
 test('with the bars off nothing would show the steps, so the app does', async ($, on) => {

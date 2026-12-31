@@ -8,7 +8,7 @@ import { recheckVoice, renderButtons, pressButton } from './shared/prompt-button
 import { SIDE_PANE, renderSide } from './shared/side-chat'
 import { drawSidePanel, forgetClosed, sideClosed } from './desktop/side-panel'
 import { drawNextCard } from './desktop/next-card'
-import { keepsList, listAnswer } from './desktop/app-list'
+import { appTookList, keepsList, listAnswer, refusedMove } from './desktop/app-list'
 import { clearBox, guardBox, restoreBox } from './desktop/native-box'
 import { readTuning } from './shared/tuned'
 import { moveIn } from './shared/move-in'
@@ -328,11 +328,14 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: UPDATE_PLAN_TOOL }, async ($, e, next) => {
     if (!live.isStarted) return next(e)
     if (!live.isTerminal && (await keepsList($, e).catch(() => false))) {
+      const refused = await refusedMove($, e).catch(() => null)
+      if (refused) return refused
       await planUpdated($, e, { result: undefined })
       await pruneHeld($)
       return listAnswer($, e)
     }
     const ran = await next(e)
+    await appTookList($, e, ran).catch(() => {})
     await planUpdated($, e, ran)
     await pruneHeld($)
     return ran
