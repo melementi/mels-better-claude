@@ -66,7 +66,7 @@ export function deal(sections: readonly Section[], places: readonly Place[]): Ca
 
 export const progressPage = (sections: readonly Section[]): Page => ({
   cards: deal(sections, [
-    { key: 'look', title: live.words.g1, rows: ['flag-plain', 'twinkle', 'flag-modelColors', 'flag-stepLine', 'flag-askAmber'] },
+    { key: 'look', title: live.words.g1, rows: ['flag-plain', 'twinkle', 'flag-modelColors', 'flag-stepLine', 'flag-hideAppList', 'flag-askAmber'] },
     { key: 'footer', title: 'Footer', rows: ['context', 'flag-cache'] },
     { key: 'agents', title: 'Agents', rows: ['flag-agentsBar', 'rows'] },
     { key: 'finished', title: 'Finished bars', rows: [AUTOCLOSE, 'stays'] },

@@ -76,6 +76,11 @@ export function desktopOnlyRows($: EngineInterface): SettingRow[] {
   ]
 }
 
+// the app's own list says what the bar says already. From the next list on: one the app has shown stays till then
+export function appListRow($: EngineInterface): SettingRow {
+  return flagRow($, 'hideAppList', "Hide the app's task list", 'The bar shows the same steps. Counts from the next list on')
+}
+
 // whether the app draws a list to pick from. A phone may be sent an empty box for one, and a hook cannot tell
 export const hasLists = (surface: string) => surface === 'desktop' || surface === 'vscode'
 

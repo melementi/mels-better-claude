@@ -7,7 +7,7 @@ description: Reference for the mod mels-better-clawd (also asked about as mels-b
 
 One mod for the terminal, the desktop app and mobile (phones are not tested). Not affiliated with Anthropic. A session is a terminal's or an app's by where it starts. `mels-better-clawd-cli` was for a few days a separate terminal mod; it is part of this one again. `mels-better-claude` and `mel-progress` are older names.
 
-Bars come from the task tools (`TodoWrite`, `TaskCreate`, `TaskUpdate`), the app's `update_plan`, plans approved with `ExitPlanMode`, subagents and teammates (one row each) and, in a terminal, the mod's `steps` tool. The `steps` tool is the only thing for Claude to call. A job with no list gets one line in a terminal.
+Bars come from the task tools (`TodoWrite`, `TaskCreate`, `TaskUpdate`), the app's `update_plan`, plans approved with `ExitPlanMode`, subagents and teammates (one row each) and, in a terminal, the mod's `steps` tool. The `steps` tool is the only thing for Claude to call. With **Hide the app's task list** on (Progress tab, off by default) the mod answers `update_plan` itself in the apps, so only the bar shows the steps; go on calling it as usual. A job with no list gets one line in a terminal.
 
 Commands: `/better-clawd` (hide or show bars), `-clear`, `-fold` (agent rows), `-autoclose`, `-settings [tab]`, `-agents`, `-agent n` (the last six all start `/better-clawd-`), and `/side [question]`.
 

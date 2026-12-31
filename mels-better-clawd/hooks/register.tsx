@@ -8,6 +8,7 @@ import { recheckVoice, renderButtons, pressButton } from './shared/prompt-button
 import { SIDE_PANE, renderSide } from './shared/side-chat'
 import { drawSidePanel, forgetClosed, sideClosed } from './desktop/side-panel'
 import { drawNextCard } from './desktop/next-card'
+import { keepsList, listAnswer } from './desktop/app-list'
 import { clearBox, guardBox, restoreBox } from './desktop/native-box'
 import { readTuning } from './shared/tuned'
 import { moveIn } from './shared/move-in'
@@ -33,7 +34,7 @@ import { showBackdrop, appShade, drawBackdrop, holdTheme as holdAppTheme } from 
 import { pruneDesktop, drawDesktopBand } from './desktop/band'
 import { hug } from './desktop/margins'
 import { refreshContext, desktopSecond, measured, drawContextPane, paneClosed, settleCount, CONTEXT_PANE, drawDesktopFooter } from './desktop/context-bar'
-import { drawDesktopSettings, appSections, backdropSections, desktopOnlyRows, hasLists } from './desktop/settings'
+import { drawDesktopSettings, appSections, backdropSections, appListRow, desktopOnlyRows, hasLists } from './desktop/settings'
 import { appPage, backdropPage, claudePage, modelPage, progressPage } from './desktop/settings-cards'
 import { pruneTerminal, dropBand, drawTerminalBand, drawTerminalFooter, footerCells } from './terminal/band'
 import { dropGlides, landGlides } from './terminal/cells'
@@ -326,6 +327,11 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: UPDATE_PLAN_TOOL }, async ($, e, next) => {
     if (!live.isStarted) return next(e)
+    if (!live.isTerminal && (await keepsList($, e).catch(() => false))) {
+      await planUpdated($, e, { result: undefined })
+      await pruneHeld($)
+      return listAnswer($, e)
+    }
     const ran = await next(e)
     await planUpdated($, e, ran)
     await pruneHeld($)
@@ -454,7 +460,7 @@ export const register: Register = (on, options) => {
       return drawTerminalSettings($, e, tab, sections)
     }
     const page =
-      tab === 'progress' ? progressPage([...progressSections($, t0, { looks: e.surface === 'desktop' ? desktopOnlyRows($) : [], lists: [], still: ', a still backdrop' }, () => showBackdrop($).catch(() => {})), ...nextSections($, t0)])
+      tab === 'progress' ? progressPage([...progressSections($, t0, { looks: e.surface === 'desktop' ? desktopOnlyRows($) : [], lists: [appListRow($)], still: ', a still backdrop' }, () => showBackdrop($).catch(() => {})), ...nextSections($, t0)])
       : tab === 'models' ? modelPage($, hasLists(e.surface) ? 'Same as this chat' : 'This chat', e.surface === 'desktop')
       : tab === 'claude' ? claudePage(await claude())
       : tab === 'backdrop' ? backdropPage(await backdropSections($), () => update($, settingsTab, () => 'app' as const))

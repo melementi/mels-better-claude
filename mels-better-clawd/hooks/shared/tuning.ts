@@ -61,6 +61,8 @@ export const DEFAULT_TUNING: Tuning = {
     voice: true,
     // the backdrops stand still until it is turned on
     motion: false,
+    // the app's own task list is left out, as the bar shows its steps (desktop/app-list.ts)
+    hideAppList: false,
     cache: true,
     // Performance mode: nothing the mod draws is animated; the bars and agent rows are plain, a backdrop stands still
     plain: false,

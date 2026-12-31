@@ -116,7 +116,7 @@ export type Tuning = {
   // the most suggestions on the card, and the most agent rows under one bar
   nextCount: number
   rowCount: number
-  flags: Record<'stepLooks' | 'agentLooks' | 'learn' | 'askAmber' | 'chimeAsk' | 'chimeDone' | 'modelColors' | 'stepLine' | 'agentsBar' | 'sideChat' | 'nextGhost' | 'nextActions' | 'voice' | 'motion' | 'cache' | 'plain' | 'listSteps' | 'shortLine' | 'visuals' | 'visualsLocal' | 'shortReplies' | 'foldReplies', boolean>
+  flags: Record<'stepLooks' | 'agentLooks' | 'learn' | 'askAmber' | 'chimeAsk' | 'chimeDone' | 'modelColors' | 'stepLine' | 'agentsBar' | 'sideChat' | 'nextGhost' | 'nextActions' | 'voice' | 'motion' | 'hideAppList' | 'cache' | 'plain' | 'listSteps' | 'shortLine' | 'visuals' | 'visualsLocal' | 'shortReplies' | 'foldReplies', boolean>
 }
 // the side chat (hooks/shared/side-chat.tsx): its questions and answers, never part of the conversation
 // `about` is the note a question was asked about
@@ -194,6 +194,8 @@ declare module 'claude-code' {
       ctxOpen: string[]
       // the app shows its own next-step box for the turn: kept here for a reload of the mod in the middle of it
       nativeBox: boolean
+      // the task list Claude keeps now was kept from the app (hooks/desktop/app-list.ts)
+      hasOwnList: boolean
       // the settings window's choices as this session holds them, counted so each change redraws the footer and the window
       prefs: Prefs | null
       // the finer choices as this session holds them; null before session start

@@ -878,7 +878,7 @@ const C = {
     const lit = stayButtons(await E.pane('settings', 'desktop')).filter(n => !n.props.dimColor).map(n => unpadded(n.props.label)).join()
     return [
       `blue switches ${blue.join()}; themed ${isThemed}; plain Buttons over them ${isPlainOver}; seconds and next-steps cells ${cells.length}, raised ${raised.join()}; dim while off ${isDimOff}; lit once on: ${lit}`,
-      blue.join() === 'Effects: On,Model colours: On,Step at work: On,Amber on a question: On,Context bar: On,Prompt cache: On,Agents bar: On,Sounds: On,Chime on a question: On,Chime on the finish: On,Haiku titles and times: On,Learn from past work: On,First one in the box: On,Buttons on the card: On,Suggest commands: On,Side chat: On,You should know: On' && switches.length === 19 && isThemed && isPlainOver && cells.length === 22 && raised.join() === 'Settings tab: Progress,Most agent rows: 5,Stays for: 30 s,Next steps: Off,How many: 3,Shortest answer: 80' && isDimOff && lit === '30 s',
+      blue.join() === 'Effects: On,Model colours: On,Step at work: On,Amber on a question: On,Context bar: On,Prompt cache: On,Agents bar: On,Sounds: On,Chime on a question: On,Chime on the finish: On,Haiku titles and times: On,Learn from past work: On,First one in the box: On,Buttons on the card: On,Suggest commands: On,Side chat: On,You should know: On' && switches.length === 20 && isThemed && isPlainOver && cells.length === 22 && raised.join() === 'Settings tab: Progress,Most agent rows: 5,Stays for: 30 s,Next steps: Off,How many: 3,Shortest answer: 80' && isDimOff && lit === '30 s',
     ]
   },
   async settings_window_gives_its_lines_a_row_on_a_narrow_terminal() {

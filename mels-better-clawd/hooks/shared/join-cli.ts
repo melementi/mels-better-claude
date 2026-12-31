@@ -14,7 +14,7 @@ type Held = Record<string, unknown>
 // the features only a terminal has
 const TERMINAL_FLAGS: readonly Flag[] = ['listSteps', 'shortLine', 'visuals', 'visualsLocal', 'shortReplies', 'foldReplies', 'voice']
 // and those only an app has: the terminal mod's store may still hold what the one mod before both had there
-const APP_FLAGS: readonly Flag[] = ['motion', 'cache']
+const APP_FLAGS: readonly Flag[] = ['motion', 'cache', 'hideAppList']
 const TERMINAL_KEYS = ['shade', 'promptButtons']
 // on by default, so off is what somebody chose
 const SHARED_SWITCHES = ['autoclose', 'sounds', 'timeGuess']
