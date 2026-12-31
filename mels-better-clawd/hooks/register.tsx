@@ -26,7 +26,6 @@ import { cardAbove, drawCardAlone } from './shared/above-prompt'
 import { registerCommands, toggleBars, foldStrips, toggleAutoClose, showSettings, askAside, clearBars } from './shared/commands'
 import { SETTINGS, openSettings, claudeSections, nextSections, progressSections, shownTab } from './shared/settings-rows'
 import { startNotes, loadView, noteStep, foldNotes, drawToolUse, drawToolResult, drawToolGroup, drawUserMessage, drawAssistantMessage } from './shared/view-hooks'
-import { sideChatToAuto } from './desktop/defaults'
 import { showBackdrop, appShade, drawBackdrop, holdTheme } from './desktop/view-hooks'
 import { pruneDesktop, drawDesktopBand } from './desktop/band'
 import { hug } from './desktop/margins'
@@ -192,7 +191,6 @@ export const register: Register = (on, options) => {
     if (await moveIn($, ['mels-better-claude', 'mel-progress']).catch(() => true)) forgetStored()
     await loadView($).catch(() => {})
     await startSession($)
-    await sideChatToAuto($).catch(() => {})
     await showBackdrop($).catch((err: unknown) => $.ui.log(`${NAME}: ${String(err)}`, { to: 'debug' }))
     await loadChoices($)
     await resumeSession($)

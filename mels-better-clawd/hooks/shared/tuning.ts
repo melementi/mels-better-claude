@@ -81,7 +81,8 @@ const obj = (v: unknown) => (v !== null && typeof v === 'object' ? v : {}) as Re
 const oneOf = <T>(list: readonly T[], v: unknown, or: T): T => (list.includes(v as T) ? (v as T) : or)
 
 // Before version 2 there was no Auto for a model, and Auto for an effort named none. The choices are stored whole, so the
-// defaults of then stand in the store as if they were picked: those become Auto, and any other pick keeps what it meant
+// defaults of then stand in the store as if they were picked: those become Auto, and any other pick keeps what it meant.
+// `isLowered`: the desktop had made low effort the side chat's default
 const BEFORE: Record<Duty, { model: string; effort: string }> = {
   looks: { model: 'haiku', effort: 'low' },
   next: { model: 'session', effort: 'auto' },
@@ -89,14 +90,17 @@ const BEFORE: Record<Duty, { model: string; effort: string }> = {
   chat: { model: 'session', effort: 'auto' },
   agent: { model: 'session', effort: 'auto' },
 }
-function sinceTwo(k: Duty, x: Record<string, unknown>): Record<string, unknown> {
-  const { model = BEFORE[k].model, effort = BEFORE[k].effort } = x
-  if (model === BEFORE[k].model && effort === BEFORE[k].effort) return PICK
+function sinceTwo(k: Duty, x: Record<string, unknown>, isLowered: boolean): Record<string, unknown> {
+  const was = k === 'chat' && isLowered ? { model: 'session', effort: 'low' } : BEFORE[k]
+  const { model = was.model, effort = was.effort } = x
+  if (model === was.model && effort === was.effort) return PICK
   return { model, effort: effort === 'auto' ? 'session' : effort }
 }
 
+export const isCurrent = (value: unknown) => Number(obj(value).v) >= 2
+
 // a stored value of any age or shape: a missing or odd field takes its default
-export function asTuning(value: unknown): Tuning {
+export function asTuning(value: unknown, isLowered = false): Tuning {
   const d = DEFAULT_TUNING
   const held = obj(value)
   const duties = obj(held.duties)
@@ -104,7 +108,7 @@ export function asTuning(value: unknown): Tuning {
   return {
     v: 2,
     duties: Object.fromEntries(DUTIES.map(k => {
-      const x = held.v === 2 ? obj(duties[k]) : sinceTwo(k, obj(duties[k]))
+      const x = isCurrent(held) ? obj(duties[k]) : sinceTwo(k, obj(duties[k]), isLowered)
       return [k, { model: oneOf(MODELS, x.model, d.duties[k].model), effort: oneOf(EFFORTS, x.effort, d.duties[k].effort) }]
     })) as Tuning['duties'],
     pace: oneOf(PACES, held.pace, d.pace),

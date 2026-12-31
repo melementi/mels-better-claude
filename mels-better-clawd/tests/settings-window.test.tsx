@@ -45,7 +45,7 @@ const buttons = async (ui: Ui) => (await ui.findAll({ type: 'Button' })).map(b =
 const lists = async (ui: Ui) => (await ui.findAll({ type: 'Select' })).map(b => String(b.key ?? ''))
 const words = async (ui: Ui) => (await ui.findAll({ type: 'Text' })).map(t => String(t.text ?? ''))
 const heads = async (ui: Ui) => (await ui.findAll({ type: 'Text' })).filter(t => t.props.bold).map(t => String(t.text))
-const tuning = () => asTuning(kept.get('tuning'))
+const tuning = () => asTuning(kept.get('tuning2'))
 
 test('the Models tab: a card and two lists for each feature, the recommended choice named', async ($, on) => {
   engine(on)

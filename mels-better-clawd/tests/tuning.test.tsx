@@ -119,7 +119,7 @@ test('desktop: the Models tab changes a model and an effort and keeps them', asy
   await ui.press({ key: 'tab-models' })
   await ui.select({ key: 'model-looks', value: 'model-looks-sonnet' })
   await ui.select({ key: 'effort-next', value: 'effort-next-low' })
-  const held = kept.get('tuning') as typeof DEFAULT_TUNING
+  const held = kept.get('tuning2') as typeof DEFAULT_TUNING
   expect(held.duties.looks.model).toBe('sonnet')
   expect(held.duties.next.effort).toBe('low')
   await ui.unmount()
@@ -128,10 +128,10 @@ test('desktop: the Models tab changes a model and an effort and keeps them', asy
 test('another open session keeps its own choice when this one changes a different one', async ($, on) => {
   engine(on)
   await start($)
-  kept.set('tuning', { ...DEFAULT_TUNING, pace: 'calm' })
+  kept.set('tuning2', { ...DEFAULT_TUNING, pace: 'calm' })
   const ui = await pane($, 'settings')
   await ui.press({ key: 'flag-stepLine' })
-  const held = kept.get('tuning') as typeof DEFAULT_TUNING
+  const held = kept.get('tuning2') as typeof DEFAULT_TUNING
   expect([held.pace, held.flags.stepLine]).toEqual(['calm', false])
   await ui.unmount()
 })
@@ -270,7 +270,7 @@ test('a new install has no backdrop; one stands still until motion is on, then m
     expect(await ui.findAll({ type: 'Shader' })).toHaveLength(0)
     await ui.unmount()
   }
-  expect((kept.get('tuning') as typeof DEFAULT_TUNING).flags.motion).toBe(true)
+  expect((kept.get('tuning2') as typeof DEFAULT_TUNING).flags.motion).toBe(true)
   await toggle()
   ui = await draw('koi-pond-night')
   expect(await ui.findAll({ type: 'Shader' })).toHaveLength(1)

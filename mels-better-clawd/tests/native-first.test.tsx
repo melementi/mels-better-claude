@@ -306,41 +306,27 @@ test('a reload in the middle of the turn still knows the box; a second call with
 
 // ---------- the side chat ----------
 
-const chatPick = () => (kept.get('tuning') as { duties: { chat: unknown } }).duties.chat
-
-test('low effort, the side chat\'s last default, becomes Auto once; what is picked after that stands', async ($, on) => {
-  engine(on, { sideChatLow: true, tuning: { duties: { chat: { model: 'session', effort: 'low' } } } })
-  await start($)
-  expect(chatPick()).toEqual({ model: 'auto', effort: 'auto' })
+// what the window shows as picked for the side chat
+const chatPick = async ($: Engine) => {
   const ui = await pane($, 'settings')
   await ui.press({ key: 'tab-models' })
-  await ui.select({ key: 'model-chat', value: 'model-chat-session' })
-  await ui.select({ key: 'effort-chat', value: 'effort-chat-low' })
+  const values = [(await ui.find({ key: 'model-chat' }))?.props.value, (await ui.find({ key: 'effort-chat' }))?.props.value]
   await ui.unmount()
-  await start($)
-  expect(chatPick()).toEqual({ model: 'session', effort: 'low' })
-})
+  return values.map(v => String(v).split('-').at(-1))
+}
 
-test('the side chat\'s first default is read as Auto', async ($, on) => {
-  engine(on, { tuning: { duties: { chat: { model: 'session', effort: 'auto' } } } })
-  await start($)
-  const ui = await pane($, 'settings')
-  await ui.press({ key: 'tab-models' })
-  expect((await ui.find({ key: 'model-chat' }))?.props.value).toBe('model-chat-auto')
-  await ui.unmount()
-})
-
-test('no effort picked over low for the side chat stays none', async ($, on) => {
-  engine(on, { sideChatLow: true, tuning: { duties: { chat: { model: 'session', effort: 'auto' } } } })
-  await start($)
-  expect(chatPick()).toEqual({ model: 'session', effort: 'session' })
-})
-
-test('another choice for the side chat is left alone', async ($, on) => {
-  engine(on, { tuning: { duties: { chat: { model: 'haiku', effort: 'auto' } } } })
-  await start($)
-  expect((kept.get('tuning') as { duties: { chat: unknown } }).duties.chat).toEqual({ model: 'haiku', effort: 'auto' })
-})
+for (const [name, store, picked] of [
+  ['low effort, its last default, is Auto', { sideChatLow: true, tuning: { duties: { chat: { model: 'session', effort: 'low' } } } }, ['auto', 'auto']],
+  ['no effort, its first default, is Auto', { tuning: { duties: { chat: { model: 'session', effort: 'auto' } } } }, ['auto', 'auto']],
+  ['no effort picked over low stays none', { sideChatLow: true, tuning: { duties: { chat: { model: 'session', effort: 'auto' } } } }, ['session', 'session']],
+  ['another model stays', { tuning: { duties: { chat: { model: 'haiku', effort: 'auto' } } } }, ['haiku', 'session']],
+  ['low effort picked since stays', { sideChatLow: true, tuning: {}, tuning2: { v: 2, duties: { chat: { model: 'session', effort: 'low' } } } }, ['session', 'low']],
+] as const)
+  test(`the side chat's choice from before Auto: ${name}`, async ($, on) => {
+    engine(on, store)
+    await start($)
+    expect(await chatPick($)).toEqual(picked)
+  })
 
 // ---------- what /context tells ----------
 

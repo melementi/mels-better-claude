@@ -119,10 +119,20 @@ test('choices kept before Auto: the old defaults become Auto, every other pick k
   const auto = { model: 'auto', effort: 'auto' }
   const t = asTuning({ duties: old })
   expect(t.duties).toEqual({ looks: auto, next: auto, know: { model: 'session', effort: 'high' }, chat: { model: 'haiku', effort: 'session' }, agent: { model: 'sonnet', effort: 'session' } })
+  // where the desktop had made low effort the side chat's default, that is the old one, and none was picked
+  const chat = (effort: string) => asTuning({ duties: { chat: { model: 'session', effort } } }, true).duties.chat
+  expect([chat('low'), chat('auto')]).toEqual([auto, { model: 'session', effort: 'session' }])
   // once only: what is picked since is not taken for an old default
   expect(asTuning(t)).toEqual(t)
   const picked = { ...t, duties: { ...t.duties, looks: { model: 'haiku', effort: 'low' }, next: { model: 'session', effort: 'auto' } } }
   expect(asTuning(picked)).toEqual(picked)
+})
+
+test('a session still open on an older version cannot turn Auto into something else', async ($, on) => {
+  engine(on, { tuning2: { v: 2, duties: {} }, tuning: { duties: { looks: { model: 'haiku', effort: 'auto' }, next: { model: 'opus', effort: 'max' } } } })
+  await start($)
+  await end($)
+  expect([forks.length, completes.length]).toEqual([1, 0])
 })
 
 test('a job learnt already is not worked out again', () => {

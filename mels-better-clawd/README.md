@@ -238,7 +238,7 @@ Its requests go through Claude Code to the same provider as your session, and co
 | Side chat (only when you ask) | The same, with your question and the last six of that side chat | Side chat |
 | An agent from the card (only when you press) | The latest of the conversation as text, and the suggestion | Buttons on the card |
 
-With a model other than "Same as this chat" picked for one of these, it gets the latest messages of the conversation as text (up to 24 000 characters, what looks like a secret taken out) instead of the whole.
+With Haiku, Sonnet, Opus or Fable picked for Next steps, You should know or the side chat, that request gets the latest messages of the conversation as text (up to 24 000 characters, what looks like a secret taken out) instead of the whole.
 
 Those prompts, messages, descriptions and search texts are free text and may quote anything, a command or a path among it. What looks like a password, token or key is taken out first, but that is a net with holes: if your agents' prompts must not reach another request, turn the looks off. A Bash command or a call's result is never sent.
 
@@ -304,7 +304,7 @@ Suggestions are model text and are cleaned of escape sequences and hidden or con
 
 `/side <question>`, or Side chat on a suggestion or a note, opens a pane where you ask about the conversation without adding to it. The answer is written out as it comes; no tool runs, and Claude never sees any of it unless you press **Put in the message box** and send that. Opened from a note, it shows the note on top and answers about it. It is this mod's own pane: a mod cannot start the desktop app's built-in side chat. The app takes `/btw` only from its own message box, on your Enter; sent by a mod it is refused. It ends as that one does: closing the pane stops an answer still being written and ends the chat, and **Reopen the last side chat** in an empty one brings it back. It is empty again after `/clear`, or in the next session.
 
-It runs on the session's model at low effort, for a quick answer. On models before Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1 a change of effort makes the first question read the whole conversation anew instead of from the prompt cache, so there it keeps the session's effort. If you turned experimental betas off (`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`) that is so on every model: pick **Session** as its effort in the Models tab.
+It runs on the session's model at low effort, for a quick answer. On models before Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1 a change of effort makes the first question read the whole conversation anew instead of from the prompt cache, so there it keeps the session's effort. If you turned experimental betas off (`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`) or your organization has a HIPAA configuration, that is so on every model; on Bedrock, Google Cloud and a Claude apps gateway it is so before Claude Code 2.1.347. The mod cannot tell: pick **Session** as its effort in the Models tab there.
 
 ## Models and effort
 
