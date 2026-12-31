@@ -217,6 +217,12 @@ declare module 'claude-code' {
       sudo: SudoState | null
       // the desktop footer's prompt cache figure as last worded (hooks/shared/cache-figure.ts); null before the first response
       cache: CacheFigure | null
+      // the line of a small job (hooks/terminal/short-line.tsx); null while there is none
+      line: { title: string; activity: string; calls: number; seconds: number; range: string } | null
+      // goes up when a picture is ready for a row drawn without it (hooks/terminal/drawings.tsx)
+      drawn: number
+      // the images pasted into the draft, by the number of their tag (hooks/terminal/pasted.tsx)
+      pasted: { n: number; path: string | null; size: { width: number; height: number } | null; bytes: number }[]
       // assistant messages folded once their turn had its answer, by row id; kept with the conversation
       folded: string[]
       // whether the terminal shows its ctrl+o transcript

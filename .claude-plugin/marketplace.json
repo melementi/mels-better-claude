@@ -8,15 +8,7 @@
     {
       "name": "mels-better-clawd",
       "source": "./mels-better-clawd",
-      "description": "Plan bars with the time left, the step at work and a small bar for every agent above the prompt in the Claude Code desktop app and on mobile, a display profile, next steps with a side chat, and You should know notes"
-    },
-    {
-      "name": "mels-better-clawd-cli",
-      "source": {
-        "source": "url",
-        "url": "https://github.com/melementi/mels-better-clawd-cli.git"
-      },
-      "description": "Plan bars with the time left, the step at work and a small bar for every agent above the Claude Code prompt in the terminal, a display profile, next steps with a side chat and prompt buttons"
+      "description": "Plan bars with the time left, the step at work and a small bar for every agent above the Claude Code prompt, in the terminal, the desktop app and on mobile, with a display profile, next steps and a side chat. You should know notes in the app; short replies, diagrams and images in the terminal"
     },
     {
       "name": "mels-intelligent-ui",
@@ -24,11 +16,12 @@
         "source": "url",
         "url": "https://github.com/melementi/mels-intelligent-ui.git"
       },
-      "description": "Optional add-on for mels-better-clawd-cli: Claude's answers as rendered pictures in kitty, Ghostty and iTerm2, with Typst for diagrams and math. Our fork of Intelligent UI by razorback16 (MIT), updated from its main branch"
+      "description": "Optional add-on for mels-better-clawd in the terminal: Claude's answers as rendered pictures in kitty, Ghostty and iTerm2, with Typst for diagrams and math. Our fork of Intelligent UI by razorback16 (MIT), updated from its main branch"
     }
   ],
   "renames": {
     "mel-progress": "mels-better-claude",
-    "mels-better-claude": "mels-better-clawd"
+    "mels-better-claude": "mels-better-clawd",
+    "mels-better-clawd-cli": "mels-better-clawd"
   }
 }

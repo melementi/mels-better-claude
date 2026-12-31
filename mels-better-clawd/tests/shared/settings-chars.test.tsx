@@ -4,15 +4,13 @@ import type { Engine } from 'claude-code/testing'
 
 import { live } from '../../hooks/shared/live'
 import { drawCharSettings } from '../../hooks/shared/settings-chars'
-import { SHORT_TABS } from '../../hooks/shared/settings-rows'
+import { SHORT_TABS, TABS } from '../../hooks/shared/settings-rows'
 import type { Section } from '../../hooks/shared/settings-rows'
 
 // the window in characters is what a surface without pictures gets; only the terminal is one, so the drawn cases are the
-// CLI mod's. The code is shared and edited here, so it is drawn here directly
+// terminal's. The code is shared, so it is drawn here directly
 
 let picked = 'opus'
-// each mod names its own tabs
-const TABS: typeof live.tabs = [['progress', 'Progress'], ['models', 'Models'], ['app', 'Desktop'], ['claude', 'Claude Code']]
 let tree: unknown
 const MODELS = ['haiku', 'sonnet', 'opus']
 const sections = (): Section[] => [
@@ -25,8 +23,7 @@ const sections = (): Section[] => [
 async function draw($: Engine, on: On, bodyColumns: number) {
   on('ui.render', { component: 'Pane', requestId: 'chars' }, ($$, e) => {
     live.words = { enabled: 'On', disabled: 'Off' } as typeof live.words
-    live.tabs = TABS
-    return (tree = drawCharSettings($$, e, 'models', sections(), false))
+    return (tree = drawCharSettings($$, e, 'models', TABS.app, sections(), false))
   })
   return $.ui.mount({ plugin: 'mels-better-clawd', surface: 'desktop', component: 'Pane', requestId: 'chars', props: { title: 'x', isFocused: true, bodyColumns, placement: 'dock' }, viewport: { columns: 120, rows: 40, isFullscreen: true } } as never)
 }
@@ -48,12 +45,12 @@ const pressDrawn = async (node: unknown, key: string): Promise<boolean> => {
 test('a wide window names its tabs in full and shows every cell of a row', async ($, on) => {
   picked = 'opus'
   const all = await buttons(await draw($, on, 100))
-  expect(all.filter(([k]) => k!.startsWith('tab-'))).toEqual(TABS.map(([id, label]) => [`tab-${id}`, label]))
+  expect(all.filter(([k]) => k!.startsWith('tab-'))).toEqual(TABS.app.map(([id, label]) => [`tab-${id}`, label]))
   expect(all.filter(([k]) => k!.startsWith('model-')).map(([k]) => k)).toEqual(MODELS.map(m => `model-${m}`))
 })
 
 // with less room the longest name goes short first, then every one
-for (const [cols, names] of [[39, TABS.map(([, label]) => label)], [34, ['Progress', 'Models', 'Desktop', 'Claude']], [30, TABS.map(([id, label]) => SHORT_TABS[id] ?? label)]] as const)
+for (const [cols, names] of [[39, TABS.app.map(([, label]) => label)], [34, ['Progress', 'Models', 'Desktop', 'Claude']], [30, TABS.app.map(([id, label]) => SHORT_TABS[id] ?? label)]] as const)
   test(`the tabs' names in ${cols} columns`, async ($, on) => {
     const all = await buttons(await draw($, on, cols))
     expect(all.filter(([k]) => k!.startsWith('tab-')).map(([, label]) => label)).toEqual([...names])
@@ -63,7 +60,7 @@ test('a narrow window shows the picked cell alone, a press going on to the next'
   picked = 'opus'
   const ui = await draw($, on, 30)
   const all = await buttons(ui)
-  expect(all.filter(([k]) => k!.startsWith('tab-'))).toEqual(TABS.map(([id, label]) => [`tab-${id}`, SHORT_TABS[id] ?? label]))
+  expect(all.filter(([k]) => k!.startsWith('tab-'))).toEqual(TABS.app.map(([id, label]) => [`tab-${id}`, SHORT_TABS[id] ?? label]))
   expect(all.filter(([k]) => !k!.startsWith('tab-'))).toEqual([['cells-model-next', 'opus model ›']])
   expect(await pressDrawn(tree, 'cells-model-next')).toBe(true)
   expect(picked).toBe('haiku')

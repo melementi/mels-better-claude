@@ -7,7 +7,7 @@ import { tuned } from '../shared/tuned'
 import { profileOf } from '../shared/view'
 import { readSudo } from '../shared/sudo'
 import { SHOULD_KNOW, CONTEXT_SHOWN, setChoice } from '../shared/choices'
-import { displayRows, flagRow, capital, SHORT_TABS } from '../shared/settings-rows'
+import { displayRows, flagRow, capital, SHORT_TABS, TABS } from '../shared/settings-rows'
 import type { Section, SegCell, SettingRow } from '../shared/settings-rows'
 import { plainSections } from './settings-cards'
 import type { Action, Card, CardRow, Page } from './settings-cards'
@@ -93,7 +93,7 @@ export async function drawDesktopSettings($: EngineInterface, e: RenderInput<'Pa
   const t = $.ui.resolve(e)
   const { Box, Button, Text } = t
   const Svg = 'Svg' in t ? t.Svg : null
-  if (!Svg) return drawCharSettings($, e, tab, plainSections(page), false)
+  if (!Svg) return drawCharSettings($, e, tab, TABS.app, plainSections(page), false)
   const Select = hasLists(e.surface) && 'Select' in t ? t.Select : null
   const w = live.words
   const paneW = e.props.bodyColumns * COLUMN
@@ -241,8 +241,8 @@ export async function drawDesktopSettings($: EngineInterface, e: RenderInput<'Pa
     </Box>
   )
   // a pane too narrow for the tabs' names in full has the short ones
-  const isShort = segWOf(live.tabs.map(([, label]) => ({ label })), 1.15) * live.tabs.length > paneW
-  const tabCells: SegCell[] = live.tabs.map(([id, label]) => ({ key: `tab-${id}`, label: isShort ? (SHORT_TABS[id] ?? label) : label, isPicked: id === (tab === 'backdrop' ? 'app' : tab), pick: () => update($, settingsTab, () => id) }))
+  const isShort = segWOf(TABS.app.map(([, label]) => ({ label })), 1.15) * TABS.app.length > paneW
+  const tabCells: SegCell[] = TABS.app.map(([id, label]) => ({ key: `tab-${id}`, label: isShort ? (SHORT_TABS[id] ?? label) : label, isPicked: id === (tab === 'backdrop' ? 'app' : tab), pick: () => update($, settingsTab, () => id) }))
   return (
     <Box flexDirection="column">
       {segment(tabCells, true, 'tabs', 'Settings tab', 1.15)}

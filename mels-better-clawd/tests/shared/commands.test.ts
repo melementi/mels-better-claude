@@ -1,12 +1,10 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-
-import { NAME } from '../../hooks/name'
+import { SURFACE, test } from './both'
 
 // Every command is called after the mod, and the name it had before still runs it
 
-const SURFACE = NAME.endsWith('-cli') ? 'terminal' : 'desktop'
 const WAS: Record<string, string> = {
   'better-clawd': 'progress',
   'better-clawd-clear': 'progress-clear',

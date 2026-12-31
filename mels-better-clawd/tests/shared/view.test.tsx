@@ -1,16 +1,12 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { DEFAULT_VIEW, PRESETS, asView, foldable, hidesResult, hidesUse, presetOf } from '../../hooks/shared/view'
+import { SURFACE, test } from './both'
 
-import { NAME } from '../../hooks/name'
-
-// each mod runs its own sessions, and has its own name.ts
-const SURFACE = NAME.endsWith('-cli') ? 'terminal' : 'desktop'
-
-// the display profile the mod's own screen reads
-const PROFILE = SURFACE === 'terminal' ? 'terminal' : 'app'
+// the display profile the session's screen reads
+const profile = () => (SURFACE === 'terminal' ? 'terminal' : 'app')
 type Surface = 'terminal' | 'desktop'
 let saved: Record<string, unknown> = {}
 let configured: { key: string; value: unknown }[] = []
@@ -110,7 +106,7 @@ test('a new install hides nothing and sets no picture', async ($, on) => {
 })
 
 test('a group with a failed call shows while Failed calls is on', async ($, on) => {
-  engine(on, { view: { ...CHOSEN, [PROFILE]: { ...PRESETS.clean, failed: true } } })
+  engine(on, { view: { ...CHOSEN, [profile()]: { ...PRESETS.clean, failed: true } } })
   await start($)
   const group = (isErrored: boolean) => draw($, SURFACE, 'ToolGroup', { calls: [{ ...call({ isErrored }) }], isActive: false, isExpanded: false })
   expect(await group(true)).toContain('core:ToolGroup')
@@ -140,6 +136,6 @@ test('/better-clawd-settings <tab> opens that tab', async ($, on) => {
   await start($)
   await $.command.run({ command: 'better-clawd-settings', args: SURFACE } as never)
   const ui = await pane($, SURFACE)
-  expect((await ui.findAll({ type: 'Button' })).map(b => String(b.key))).toContain(`${PROFILE}-preset-full`)
+  expect((await ui.findAll({ type: 'Button' })).map(b => String(b.key))).toContain(`${profile()}-preset-full`)
   await ui.unmount()
 })

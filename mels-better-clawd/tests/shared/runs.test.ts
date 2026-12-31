@@ -1,13 +1,11 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { NAME } from '../../hooks/name'
 import { heldBy } from '../../hooks/shared/runs'
 import type { AgentRun, Plan } from '../../types'
+import { SURFACE, test } from './both'
 
-// each mod draws for its own apps, and has its own name.ts
-const SURFACE = NAME.endsWith('-cli') ? 'terminal' : 'desktop'
 const NOW = 1_000_000
 const UPDATE_PLAN = 'mcp__ccd_turn__update_plan'
 

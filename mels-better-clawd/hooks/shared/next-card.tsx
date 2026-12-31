@@ -12,8 +12,8 @@ import { WRAP_UP_TOOL } from './tasklist'
 import { tuned } from './tuned'
 import { modelOf } from './tuning'
 
-export type NextMode = 'off' | 'terminal' | 'everywhere'
-export const NEXT_MODES: readonly NextMode[] = ['off', 'terminal', 'everywhere']
+export type NextMode = 'off' | 'terminal' | 'apps' | 'everywhere'
+export const NEXT_MODES: readonly NextMode[] = ['off', 'terminal', 'apps', 'everywhere']
 export const asNextMode = (v: unknown): NextMode => (NEXT_MODES.includes(v as NextMode) ? (v as NextMode) : 'off')
 
 const COMMANDS_CAP = 6000
@@ -36,10 +36,10 @@ export const resetFork = () => {
   isForking = false
 }
 
-// isModeAttached: a surface of the mode's own name is attached; hasSurface: any is
-export function surfaceAllows(mode: NextMode, isModeAttached: boolean, hasSurface: boolean): boolean {
+// isModeAttached: a surface of the mode's own name is attached; hasSurface: any is; isTerminal: the session is a terminal's
+export function surfaceAllows(mode: NextMode, isModeAttached: boolean, hasSurface: boolean, isTerminal: boolean): boolean {
   if (mode === 'off') return false
-  return mode === 'terminal' ? isModeAttached : hasSurface
+  return mode === 'terminal' ? isModeAttached : hasSurface && (mode === 'everywhere' || !isTerminal)
 }
 
 export type FetchArgs = { answer: string; isHandedOver: boolean; mode: NextMode; minChars: number; withSkills: boolean; avoid?: readonly string[] }
@@ -53,7 +53,7 @@ export async function fetchSuggestions($: EngineInterface, a: FetchArgs): Promis
   try {
     if (a.mode === 'off' || a.isHandedOver || a.answer.trim().length < a.minChars) return []
     const surfaces = await Promise.resolve().then(() => $.session.surfaces()).catch(() => [] as RenderSurface[])
-    if (!surfaceAllows(a.mode, (surfaces as readonly string[]).includes(a.mode), surfaces.length > 0)) return []
+    if (!surfaceAllows(a.mode, (surfaces as readonly string[]).includes(a.mode), surfaces.length > 0, live.isTerminal)) return []
     // other ideas are asked for by hand, whatever still runs
     const agents = a.avoid ? [] : await Promise.resolve().then(() => $.agent.list()).catch(() => [])
     if (agents.some(r => r.status === 'running' || r.status === 'waiting' || r.status === 'pending')) return []

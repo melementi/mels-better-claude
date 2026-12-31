@@ -43,9 +43,15 @@ export type SegCell = { key: string; label: string; short?: string; isPicked: bo
 // `about`: a line under the head
 export type Section = { head: string; about?: string; rows: SettingRow[] }
 
-// the tab to draw for the one held: a tab this window has not got (held from before the split) draws the first. The
+// the window's tabs, by the display profile a screen reads
+export type Tabs = readonly (readonly [SettingsTab, string])[]
+export const TABS: Record<'terminal' | 'app', Tabs> = {
+  terminal: [['progress', 'Progress'], ['models', 'Models'], ['terminal', 'Terminal'], ['replies', 'Replies'], ['claude', 'Claude Code']],
+  app: [['progress', 'Progress'], ['models', 'Models'], ['app', 'Desktop'], ['claude', 'Claude Code']],
+}
+// the tab to draw for the one held: a tab this window has not got (held from another screen) draws the first. The
 // backdrop list is a page of the Desktop tab
-export const shownTab = (tab: SettingsTab): SettingsTab => (live.tabs.some(([id]) => id === (tab === 'backdrop' ? 'app' : tab)) ? tab : 'progress')
+export const shownTab = (tab: SettingsTab, tabs: Tabs): SettingsTab => (tabs.some(([id]) => id === (tab === 'backdrop' ? 'app' : tab)) ? tab : 'progress')
 // the words of a pane without room for the tabs in full
 export const SHORT_TABS: Record<string, string> = { progress: 'Bars', models: 'AI', terminal: 'CLI', replies: 'Replies', app: 'App', claude: 'Claude' }
 
@@ -196,7 +202,8 @@ async function setOption($: EngineInterface, field: 'twinkle' | 'doneBarSeconds'
 export function progressSections(
   $: EngineInterface,
   t0: ReturnType<typeof tuned>,
-  own: { looks: SettingRow[]; lists: SettingRow[] },
+  // `still`: what Performance mode's line names besides the bars and rows
+  own: { looks: SettingRow[]; lists: SettingRow[]; still: string },
   redraw: () => Promise<unknown>,
 ): Section[] {
   const w = live.words
@@ -208,7 +215,7 @@ export function progressSections(
     {
       head: w.g1,
       rows: [
-        flagRow($, 'plain', 'Performance mode', `No animations: plain bars and agent rows${live.plainStill}`, true, redraw),
+        flagRow($, 'plain', 'Performance mode', `No animations: plain bars and agent rows${own.still}`, true, redraw),
         { key: 'twinkle', title: w.fx, about: w.fxd, isOn: live.isTwinkling, isLive: !t0.flags.plain, waits: 'Waits while Performance mode is on', isUnder: true, press: () => setOption($, 'twinkle', !live.isTwinkling) },
         flagRow($, 'modelColors', 'Model colours', 'Bars and rows in the colour of their model'),
         flagRow($, 'askAmber', 'Amber on a question', 'The bar turns amber when an answer ends on one'),
@@ -253,8 +260,9 @@ export function nextSections($: EngineInterface, t0: ReturnType<typeof tuned>): 
   const nextCells: SegCell[] = [
     { key: 'next-off', label: w.off, mode: 'off' as const },
     { key: 'next-terminal', label: w.term, mode: 'terminal' as const },
-    { key: 'next-everywhere', label: live.nextModes.length > 2 ? w.every : w.enabled, mode: 'everywhere' as const },
-  ].filter(c => live.nextModes.includes(c.mode)).map(c => ({ key: c.key, label: c.label, isPicked: c.mode === live.nextStepsMode, pick: () => setNextSteps($, c.mode) }))
+    { key: 'next-apps', label: 'Desktop', mode: 'apps' as const },
+    { key: 'next-everywhere', label: w.every, mode: 'everywhere' as const },
+  ].map(c => ({ key: c.key, label: c.label, isPicked: c.mode === live.nextStepsMode, pick: () => setNextSteps($, c.mode) }))
   const least = [40, 80, 200]
   const charCells: SegCell[] = (least.includes(live.minAnswerChars) ? least : [...least, live.minAnswerChars].sort((a, b) => a - b)).map(n => ({ key: `chars-${n}`, label: String(n), isPicked: n === live.minAnswerChars, pick: () => setOption($, 'minAnswerChars', n) }))
   const isLive = live.nextStepsMode !== 'off'

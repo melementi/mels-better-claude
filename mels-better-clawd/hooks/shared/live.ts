@@ -2,12 +2,14 @@
 import type { Omarchy } from './colour'
 import type { NextMode } from './next-card'
 import type { Words } from './words'
-import type { AgentDetail, Plan, SettingsTab } from '../../types'
+import type { AgentDetail, Plan } from '../../types'
 
 export const live = {
-  // whether this mod runs the session (runner.ts), with both installed; false until session.start says
-  isRunner: false,
-  // the session runs over SSH: the person's terminal is on another computer. Only the terminal mod ever sets it
+  // session.start has been heard: every hook that does not draw stands aside until then
+  isStarted: false,
+  // the session runs in a terminal, else in an app (desktop, mobile) or in none; session.start says it (lead)
+  isTerminal: false,
+  // the session runs over SSH: the person's terminal is on another computer. Only set in a terminal session
   isRemote: false,
   // the Omarchy theme in use (colour.ts reads its colors.toml), null anywhere else
   omarchy: null as Omarchy | null,
@@ -41,7 +43,7 @@ export const live = {
   isTwinkling: true,
   // whether the main thread's last tool call this turn left the floor to the person, and a count of turn starts (a fork that outlives its turn is dropped)
   isHandedOver: false,
-  // the app shows a next-step box of its own for this turn: the card stands aside. Only an app's mod sets it
+  // the app shows a next-step box of its own for this turn: the card stands aside. Only set in an app's session
   isBoxUp: false,
   turnSeq: 0,
   // whether the main turn now running (or the next one) was started by the person; true until a submit says otherwise
@@ -56,17 +58,11 @@ export const live = {
   isAutoClose: true,
   isSoundOn: true,
   isContextShown: true,
-  // the settings window's tabs, which differ between the two mods: register.tsx says them
-  tabs: [] as [SettingsTab, string][],
-  // what Performance mode's line names besides the bars and rows: only a mod with more to still says it
-  plainStill: '',
-  // next steps: where a suggestion is asked for (off, only with a terminal attached, any surface); the shortest answer that
+  // next steps: where a suggestion is asked for (off, a terminal, an app, anywhere); the shortest answer that
   // gets some and the skills list are options of /config
   nextStepsMode: 'off' as NextMode,
-  // the choices this mod offers of it: a mod that draws nothing in a terminal has only off and on
-  nextModes: ['off', 'terminal', 'everywhere'] as readonly NextMode[],
   isPromptButtonsOn: true,
-  // whether this mod has buttons beside the prompt at all: an app with a send button of its own needs none
+  // whether there are buttons beside the prompt at all: an app has a send button and a microphone of its own
   hasPromptButtons: true,
   // the side chat is drawn anew this often at most while an answer is written
   sideDrawMs: 250,
@@ -84,4 +80,11 @@ export const live = {
   // the language the window speaks and its words; words.ts gives the words their first value
   langCode: 'en',
   words: {} as Words,
+}
+
+// what differs between a terminal's session and an app's, once session.start says which it is
+export function lead(isTerminal: boolean) {
+  live.isTerminal = isTerminal
+  live.hasPromptButtons = isTerminal
+  live.sideDrawMs = isTerminal ? 250 : 400
 }

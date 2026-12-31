@@ -1,14 +1,10 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { finishTaskList, fromTaskTools, fromUpdatePlan } from '../../hooks/shared/tasklist'
 import type { Plan } from '../../types'
-
-import { NAME } from '../../hooks/name'
-
-// each mod runs its own sessions, and has its own name.ts
-const SURFACE = NAME.endsWith('-cli') ? 'terminal' : 'desktop'
+import { SURFACE, test } from './both'
 
 const NOW = 1_000_000
 const UPDATE_PLAN = 'mcp__ccd_turn__update_plan'

@@ -5,6 +5,7 @@ import { AUTOCLOSE, setChoice } from './choices'
 import { live } from './live'
 import { saveNow } from './saved'
 import { openSide } from './side-chat'
+import { TABS } from './settings-rows'
 import { tuned } from './tuned'
 import type { SettingsTab, ViewProfile } from '../../types'
 
@@ -17,6 +18,9 @@ const settingsTab = atom({ plugin: 'mels-better-clawd', key: 'settingsTab' } as 
 // the screen that leads the session, with the settings tab that holds its profile; null with none attached
 type Leading = () => Promise<{ profile: ViewProfile; tab: string } | null>
 
+// the window of the screen that leads the session
+const tabs = () => TABS[live.isTerminal ? 'terminal' : 'app']
+
 // The name each command had before still runs it. Where another plugin holds the old name the engine refuses both, so
 // the command is then registered without it
 async function add($: EngineInterface, was: string, command: Parameters<EngineInterface['command']['register']>[0]) {
@@ -28,8 +32,8 @@ export async function registerCommands($: EngineInterface) {
   await add($, 'progress-clear', { name: 'better-clawd-clear', description: 'Remove all progress bars' })
   await add($, 'progress-agents', { name: 'better-clawd-fold', description: 'Fold or show the agent strips under the bars' })
   await add($, 'progress-autoclose', { name: 'better-clawd-autoclose', description: 'Turn on or off finished bars leaving on their own' })
-  const words = live.tabs.map(([id]) => (id === 'app' ? 'desktop' : id))
-  if (live.tabs.some(([id]) => id === 'app')) words.push('backdrop')
+  const words = tabs().map(([id]) => (id === 'app' ? 'desktop' : id))
+  if (tabs() === TABS.app) words.push('backdrop')
   await add($, 'progress-settings', { name: 'better-clawd-settings', description: 'Open the display and progress settings', argumentHint: `[${words.join('|')}]` })
   await $.command.register({ name: 'side', description: 'Ask about this conversation in a side pane, apart from it', argumentHint: '[question]', immediate: true })
   await add($, 'mel-agents', { name: 'better-clawd-agents', description: 'List the agents, numbered' })
@@ -70,11 +74,11 @@ export async function toggleAutoClose($: EngineInterface) {
   }
 }
 
-// the words that name a tab in one of the two mods: one this window has not got opens the first tab
+// the words that name a tab of one of the two windows: one this window has not got opens the first tab
 const OTHERS = ['terminal', 'replies', 'desktop', 'backdrops']
 function tabNamed(word: string): SettingsTab | undefined {
-  if ('backdrops'.startsWith(word) && live.tabs.some(([id]) => id === 'app')) return 'backdrop'
-  const own = live.tabs.find(([id, label]) => id === word || label.toLowerCase().startsWith(word))?.[0]
+  if ('backdrops'.startsWith(word) && tabs() === TABS.app) return 'backdrop'
+  const own = tabs().find(([id, label]) => id === word || label.toLowerCase().startsWith(word))?.[0]
   return own ?? (word === 'app' || OTHERS.some(x => x.startsWith(word)) ? 'progress' : undefined)
 }
 

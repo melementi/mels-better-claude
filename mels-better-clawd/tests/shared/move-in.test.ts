@@ -1,21 +1,20 @@
 import { expect, test } from 'claude-code/testing'
 
-import { moveIn, moveOptions } from '../../hooks/shared/move-in'
+import { joined } from '../../hooks/shared/join-cli'
+import { moveIn } from '../../hooks/shared/move-in'
 import { NAME } from '../../hooks/name'
 
 const FOLDER = '/u/.claude/plugins/store'
 const OLD = ['mels-better-claude', 'mel-progress']
-const ENTRIES = ['mels-better-clawd', 'mels-better-claude']
 const fileOf = (mod: string) => `${mod}_mel-mods-0123456789ab.json`
 
-type Given = { own?: Record<string, unknown>; files?: Record<string, string>; configs?: Record<string, { options?: Record<string, unknown> }> }
+type Given = { own?: Record<string, unknown>; files?: Record<string, string> }
 
 // an engine as far as moving in asks one
-function fake({ own = {}, files = {}, configs = {} }: Given = {}) {
+function fake({ own = {}, files = {} }: Given = {}) {
   const store = new Map<string, unknown>(Object.entries(own))
-  const sets: [string, unknown][] = []
-  // the option the next reload cuts the mod off at, and the option the engine refuses
-  const trouble = { cut: '', deny: '', keys: 0, meanwhile: '' }
+  // the write the next reload cuts the mod off at, and a key chosen just before it is written
+  const trouble = { keys: 0, meanwhile: '' }
   const $ = {
     plugin: { root: `/u/.claude/plugins/cache/mel-mods/${NAME}/1.0.0` },
     store: {
@@ -35,19 +34,8 @@ function fake({ own = {}, files = {}, configs = {} }: Given = {}) {
       list: async (path: string) => (path === FOLDER ? Object.keys(files).map(name => ({ name, kind: 'file' })) : []),
       read: async (path: string) => files[path.slice(FOLDER.length + 1)],
     },
-    settings: { read: async ({ key }: { key: string }) => (key === 'pluginConfigs' ? configs : undefined) },
-    config: {
-      set: async ({ key, value }: { key: string; value: unknown }) => {
-        if (key === `${NAME}.${trouble.deny}`) return { deny: 'no /config row' }
-        sets.push([key.slice(NAME.length + 1), value])
-        const mine = (configs[`${NAME}@mel-mods`] ??= { options: {} })
-        ;(mine.options ??= {})[key.slice(NAME.length + 1)] = value
-        if (key === `${NAME}.${trouble.cut}`) throw new Error('the mod reloaded')
-        return { value }
-      },
-    },
   }
-  return { $: $ as never, store, sets, files, configs, trouble }
+  return { $: $ as never, store, files, trouble }
 }
 
 const held = (o: unknown) => JSON.stringify(o)
@@ -57,7 +45,7 @@ test('the first old store that exists is taken, mels-better-claude before mel-pr
   expect(await moveIn(both.$, OLD)).toBe(true)
   expect(both.store.get('autoclose')).toBe(true)
   expect(both.store.has('older')).toBe(false)
-  expect(both.store.get('moved')).toEqual({ store: true })
+  expect(both.store.get('moved')).toEqual({ store: true, cli: true })
   const one = fake({ files: { [fileOf('mel-progress')]: held({ older: 1, 'plans:s1': [] }) } })
   expect(await moveIn(one.$, OLD)).toBe(true)
   expect(one.store.get('older')).toBe(1)
@@ -87,7 +75,7 @@ test('a key the new store has is not overwritten, and a move cut off half way go
   f.store.set('b', 'chosen since')
   expect(await moveIn(f.$, OLD)).toBe(true)
   expect([f.store.get('a'), f.store.get('b'), f.store.get('c')]).toEqual(['mine', 'chosen since', 3])
-  expect(f.store.get('moved')).toEqual({ store: true })
+  expect(f.store.get('moved')).toEqual({ store: true, cli: true })
 })
 
 test('a choice made while moving is not overwritten', async () => {
@@ -95,7 +83,7 @@ test('a choice made while moving is not overwritten', async () => {
   f.trouble.meanwhile = 'a'
   expect(await moveIn(f.$, OLD)).toBe(false)
   expect(f.store.get('a')).toBe('chosen meanwhile')
-  expect(f.store.get('moved')).toEqual({ store: true })
+  expect(f.store.get('moved')).toEqual({ store: true, cli: true })
 })
 
 test('a damaged old file gives defaults and no error, and is tried again', async () => {
@@ -109,7 +97,7 @@ test('a damaged old file gives defaults and no error, and is tried again', async
   }
 })
 
-test('both mods take the same file, which is only read', async () => {
+test('two computers\' stores take the same file, which is only read', async () => {
   const text = held({ autoclose: false })
   const files = { [fileOf('mels-better-claude')]: text }
   const first = fake({ files })
@@ -119,59 +107,74 @@ test('both mods take the same file, which is only read', async () => {
   expect(files).toEqual({ [fileOf('mels-better-claude')]: text })
 })
 
-const OPTIONS = { twinkle: false, doneBarSeconds: 90, minAnswerChars: 0, suggestSkills: false }
-const ALL = Object.entries(OPTIONS)
+// ---------- the terminal mod's store, joined to one this mod had before ----------
+const CLI = 'mels-better-clawd-cli'
+const NAMES = [CLI, ...OLD]
 
-// only the terminal mod moves options: Claude Code moves the desktop mod's with the rename, and its own entry there has
-// one of the old names
-if (NAME.endsWith('-cli')) {
-  test('the four options are read from the mels-better-clawd entry, else the mels-better-claude one', async () => {
-    const clawd = fake({ configs: { 'mels-better-claude@mel-mods': { options: { twinkle: true } }, 'mels-better-clawd@mel-mods': { options: OPTIONS } } })
-    await moveOptions(clawd.$, ENTRIES)
-    expect(clawd.sets).toEqual(ALL)
-    expect(clawd.store.get('moved')).toEqual({ options: Object.keys(OPTIONS) })
-    const claude = fake({ configs: { 'mels-better-claude@other': { options: OPTIONS } } })
-    await moveOptions(claude.$, ENTRIES)
-    expect(claude.sets).toEqual(ALL)
-    // once
-    claude.configs[`${NAME}@mel-mods`] = { options: {} }
-    await moveOptions(claude.$, ENTRIES)
-    expect(claude.sets).toEqual(ALL)
-  })
+test('a computer that had only the terminal mod keeps all it held', async () => {
+  const held_ = { nextSteps: 'everywhere', shade: 'light', autoclose: false, 'plans:s1': [], moved: { store: true } }
+  const f = fake({ files: { [fileOf(CLI)]: held(held_), [fileOf('mels-better-claude')]: held({ autoclose: true }) } })
+  expect(await moveIn(f.$, NAMES)).toBe(true)
+  expect(Object.fromEntries(f.store)).toEqual({ ...held_, moved: { store: true, cli: true } })
+  expect(await moveIn(f.$, NAMES)).toBe(false)
+})
 
-  test('no old entry leaves the defaults, for good; a value of the wrong kind is not set', async () => {
-    const none = fake({ configs: { 'another@mel-mods': { options: OPTIONS } } })
-    await moveOptions(none.$, ENTRIES)
-    expect([none.sets, none.store.get('moved')]).toEqual([[], { options: Object.keys(OPTIONS) }])
-    // set on the old mod's successor months on: not copied here
-    none.configs['mels-better-clawd@mel-mods'] = { options: OPTIONS }
-    await moveOptions(none.$, ENTRIES)
-    expect(none.sets).toEqual([])
-    const odd = fake({ configs: { 'mels-better-claude@mel-mods': { options: { twinkle: 'no', doneBarSeconds: 5 } } } })
-    await moveOptions(odd.$, ENTRIES)
-    expect(odd.sets).toEqual([['doneBarSeconds', 5]])
-  })
+test('with both, each screen keeps its own choices, once', async () => {
+  const own = {
+    moved: { store: true }, noticeOff: true, nextSteps: 'off', autoclose: true, sounds: false,
+    view: { terminal: { tools: 'full' }, app: { tools: 'compact' }, backdrop: 'koi-pond' },
+    tuning2: { v: 2, pace: 'calm', rowCount: 5, duties: { next: { model: 'opus', effort: 'low' }, chat: { model: 'auto', effort: 'auto' } }, flags: { motion: true, shortReplies: true, learn: false } },
+    past: { jobs: [{ t: 'b', s: 2, i: 20 }], agents: [] },
+  }
+  const cli = {
+    moved: { store: true }, nextSteps: 'terminal', autoclose: false, sounds: true, shade: 'dark', promptButtons: false, 'plans:s9': [{}], closed: [],
+    view: { terminal: { tools: 'hidden' }, app: { tools: 'hidden' } },
+    tuning2: { v: 2, pace: 'often', rowCount: 8, duties: { next: { model: 'haiku', effort: 'low' }, chat: { model: 'sonnet', effort: 'low' } }, flags: { motion: false, shortReplies: false, learn: true } },
+    past: { jobs: [{ t: 'a', s: 1, i: 10 }, { t: 'b', s: 2, i: 20 }], agents: [] },
+  }
+  const f = fake({ own, files: { [fileOf(CLI)]: held(cli) } })
+  expect(await moveIn(f.$, NAMES)).toBe(true)
+  const now = Object.fromEntries(f.store) as Record<string, any>
+  expect([now.nextSteps, now.autoclose, now.sounds, now.shade, now.promptButtons]).toEqual(['terminal', false, false, 'dark', false])
+  expect([now.view.terminal.tools, now.view.app.tools, now.view.backdrop]).toEqual(['hidden', 'compact', 'koi-pond'])
+  // changed in both: this store's; changed in one: that one's; a feature of one screen: that screen's
+  expect([now.tuning2.pace, now.tuning2.duties.next.model, now.tuning2.rowCount, now.tuning2.duties.chat.model]).toEqual(['calm', 'opus', 8, 'sonnet'])
+  expect([now.tuning2.flags.motion, now.tuning2.flags.shortReplies, now.tuning2.flags.learn]).toEqual([true, false, false])
+  expect(now.past.jobs.map((p: { t: string }) => p.t)).toEqual(['a', 'b'])
+  // bars are looked up in the other store when their session is opened (saved.ts)
+  expect([f.store.has('plans:s9'), f.store.has('closed'), f.store.has('noticeOff')]).toEqual([false, false, false])
+  expect(now.moved).toEqual({ store: true, cli: true })
+  // once: a choice made later stays
+  f.store.set('shade', 'auto')
+  expect(await moveIn(f.$, NAMES)).toBe(false)
+  expect(f.store.get('shade')).toBe('auto')
+})
 
-  test('each option is marked when done, so a reload goes on with the next; a refused one is tried again', async () => {
-    const f = fake({ configs: { 'mels-better-claude@mel-mods': { options: OPTIONS } }, own: { moved: { store: true } } })
-    f.trouble.cut = 'doneBarSeconds'
-    await expect(moveOptions(f.$, ENTRIES)).rejects.toThrow()
-    expect(f.store.get('moved')).toEqual({ store: true, options: ['twinkle'] })
-    f.trouble.cut = ''
-    f.trouble.deny = 'minAnswerChars'
-    await moveOptions(f.$, ENTRIES)
-    // doneBarSeconds was written before the cut, so it is not set twice
-    expect(f.sets).toEqual([['twinkle', false], ['doneBarSeconds', 90], ['suggestSkills', false]])
-    expect(f.store.get('moved')).toEqual({ store: true, options: ['twinkle', 'doneBarSeconds', 'suggestSkills'] })
-    f.trouble.deny = ''
-    await moveOptions(f.$, ENTRIES)
-    expect(f.sets.at(-1)).toEqual(['minAnswerChars', 0])
-  })
+test('a computer with the desktop mod alone: next steps stay with the app, so no terminal session starts to cost', async () => {
+  const f = fake({ own: { moved: { store: true }, nextSteps: 'everywhere', autoclose: false } })
+  expect(await moveIn(f.$, NAMES)).toBe(true)
+  expect([f.store.get('nextSteps'), f.store.get('autoclose')]).toEqual(['apps', false])
+})
 
-  test('an option the person set on the new mod stays', async () => {
-    const f = fake({ configs: { 'mels-better-claude@mel-mods': { options: OPTIONS }, [`${NAME}@mel-mods`]: { options: { doneBarSeconds: 7 } } } })
-    await moveOptions(f.$, ENTRIES)
-    expect(f.sets).toEqual(ALL.filter(([k]) => k !== 'doneBarSeconds'))
-    expect(f.configs[`${NAME}@mel-mods`]?.options?.doneBarSeconds).toBe(7)
-  })
-}
+test('next steps after the joining, by where they were on', () => {
+  const after = (own: unknown, cli: unknown) => Object.fromEntries(joined({ nextSteps: own }, { nextSteps: cli })).nextSteps
+  expect([after('everywhere', 'terminal'), after('everywhere', 'off'), after('off', 'everywhere'), after('off', 'off'), after(undefined, 'terminal')]).toEqual(['everywhere', 'apps', 'terminal', 'off', 'terminal'])
+})
+
+test('a joining cut off half way comes to the same, and a damaged terminal store is tried again', async () => {
+  const own = { moved: { store: true }, nextSteps: 'everywhere', view: { app: { tools: 'compact' } } }
+  const files = { [fileOf(CLI)]: held({ nextSteps: 'off', shade: 'dark', view: { terminal: { tools: 'hidden' } } }) }
+  const whole = fake({ own, files })
+  await moveIn(whole.$, NAMES)
+  for (const at of [1, 2, 3, 4]) {
+    const f = fake({ own, files })
+    f.trouble.keys = at
+    await expect(moveIn(f.$, NAMES)).rejects.toThrow()
+    f.trouble.keys = 0
+    await moveIn(f.$, NAMES)
+    expect(Object.fromEntries([...f.store].sort())).toEqual(Object.fromEntries([...whole.store].sort()))
+  }
+  const bad = fake({ own, files: { [fileOf(CLI)]: '{"a":' } })
+  expect(await moveIn(bad.$, NAMES)).toBe(false)
+  expect(bad.store.get('moved')).toEqual({ store: true })
+})

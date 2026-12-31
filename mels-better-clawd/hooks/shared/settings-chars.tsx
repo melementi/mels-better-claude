@@ -4,7 +4,7 @@ import type { SettingsTab } from '../../types'
 import { live } from './live'
 import { columnsOf } from './columns'
 import { SHORT_TABS } from './settings-rows'
-import type { Section, SegCell, SettingRow } from './settings-rows'
+import type { Tabs, Section, SegCell, SettingRow } from './settings-rows'
 
 // The settings window drawn in characters.
 
@@ -19,7 +19,7 @@ const KEYS = 'Tab next, Enter press, Esc close'
 // the window in characters: a row's title, its line and its control side by side, or on a narrow pane the line under the
 // title. A line that is too long wraps: nothing is cut. The terminal's (isTerminal: it has the keys and the focus ring,
 // which starts on the tab), and a surface's without pictures
-export function drawCharSettings($: EngineInterface, e: RenderInput<'Pane'>, tab: SettingsTab, sections: Section[], isTerminal: boolean) {
+export function drawCharSettings($: EngineInterface, e: RenderInput<'Pane'>, tab: SettingsTab, tabs: Tabs, sections: Section[], isTerminal: boolean) {
   const { Box, Button, Text } = $.ui.resolve(e)
   const w = live.words
   const paneCells = e.props.bodyColumns
@@ -112,18 +112,18 @@ export function drawCharSettings($: EngineInterface, e: RenderInput<'Pane'>, tab
     )
   // the tabs are words without brackets, so they do not read as one more setting. The terminal draws the key that opens
   // one before its name (1: Progress); without the room the keys go first, then the longest name, then the names in full
-  const full = live.tabs.map(([, label]) => label)
-  const short = live.tabs.map(([id, label]) => SHORT_TABS[id] ?? label)
+  const full = tabs.map(([, label]) => label)
+  const short = tabs.map(([id, label]) => SHORT_TABS[id] ?? label)
   const tabsWide = (names: string[], extra = 0) => names.reduce((n, x) => n + columnsOf(x) + extra + 2, -2)
   const hasKeys = isTerminal && tabsWide(full, 3) <= paneCells
-  const names = [full, full.map((label, i) => (live.tabs[i]?.[0] === 'claude' ? (short[i] ?? label) : label))].find(x => tabsWide(x) <= paneCells) ?? short
+  const names = [full, full.map((label, i) => (tabs[i]?.[0] === 'claude' ? (short[i] ?? label) : label))].find(x => tabsWide(x) <= paneCells) ?? short
   const keys = isTerminal && e.viewport?.isFullscreen === false ? KEYS : ''
   const isBeside = tabsWide(names, hasKeys ? 3 : 0) + 4 + columnsOf(keys) <= paneCells
   return (
     <Box flexDirection="column">
       <Box key="tabs" flexDirection={isBeside ? 'row' : 'column'} justifyContent="space-between">
         <Box flexDirection="row" flexShrink={0} gap={2}>
-          {live.tabs.map(([id], i) => {
+          {tabs.map(([id], i) => {
             const isPicked = id === (tab === 'backdrop' ? 'app' : tab)
             const name = names[i] ?? id
             return (

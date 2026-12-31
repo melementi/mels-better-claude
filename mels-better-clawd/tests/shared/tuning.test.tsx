@@ -1,10 +1,9 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { talkOf } from '../../hooks/shared/ask'
 import { parsePlan } from '../../hooks/shared/plan-model'
-import { installPlugin, whyNot } from '../../hooks/shared/install'
 import { heldIn, storePlace } from '../../hooks/shared/move-in'
 import { handsOver } from '../../hooks/shared/next-card'
 import { forkPrompt, parseSuggestions } from '../../hooks/shared/next-steps'
@@ -15,11 +14,7 @@ import { sidePrompt } from '../../hooks/shared/side-chat'
 import { changed } from '../../hooks/shared/tuned'
 import { DEFAULT_TUNING, DUTIES, asTuning, effortOf, modelOf } from '../../hooks/shared/tuning'
 import type { Plan } from '../../types'
-
-import { NAME } from '../../hooks/name'
-
-// each mod runs its own sessions, and has its own name.ts
-const SURFACE = NAME.endsWith('-cli') ? 'terminal' : 'desktop'
+import { SURFACE, test } from './both'
 
 const LONG = 'I changed the retry logic in sync.ts and added a test for the timeout case. All tests pass now.'
 const wait = (ms: number) => new Promise<void>(r => (globalThis as unknown as { setTimeout: (f: () => void, n: number) => void }).setTimeout(r, ms))
@@ -247,26 +242,6 @@ test('next steps on another model: a request of its own with the latest talk, no
   expect([completes[0]!.model, completes[0]!.effort]).toEqual(['haiku', 'low'])
   expect(String(completes[0]!.prompt)).toContain('Claude: I changed the retry logic')
   expect(String(completes[0]!.prompt)).not.toContain('hunter22')
-})
-
-test('why the add-on was not added is one short clean line', () => {
-  expect(whyNot({ stdout: 'x\n{"ok":false,"error":"a\\u001b[31m\\nb"}\n', stderr: '' })).toBe('a [31m b')
-  expect(whyNot({ stdout: '', stderr: `boom ${'x'.repeat(400)}` }).length).toBe(160)
-  expect(whyNot({ stdout: '', stderr: '' })).toBe('no reason given')
-})
-
-test('a plugin is added by the running claude, and a failure says why', async () => {
-  const ran: string[][] = []
-  const folders: unknown[] = []
-  const added = (exitCode: number, execPath?: string) =>
-    ({ plugin: { root: '/mods/this' }, env: { get: async () => execPath }, process: { run: async (argv: string[], how: { cwd?: string }) => (ran.push(argv), folders.push(how.cwd), { exitCode, stdout: exitCode ? '{"ok":false,"message":"no network"}\n' : '{"ok":true}\n', stderr: '' }) } }) as never
-  expect(await installPlugin(added(0), 'x@mel-mods')).toBe(null)
-  expect(await installPlugin(added(1, '/opt/claude'), 'x@mel-mods')).toBe('no network')
-  expect(ran).toEqual([['claude', 'plugin', 'install', 'x@mel-mods', '--json'], ['/opt/claude', 'plugin', 'install', 'x@mel-mods', '--json']])
-  // looked up by name, it runs from the mod's folder: a claude.exe in the open project is not taken for it
-  expect(folders).toEqual(['/mods/this', undefined])
-  const gone = { plugin: { root: '/mods/this' }, env: { get: async () => undefined }, process: { run: async () => { throw new Error('claude: not found') } } } as never
-  expect(await installPlugin(gone, 'x@mel-mods')).toBe('claude: not found')
 })
 
 test('hostile text in the conversation neither closes its marks nor holds the mod up', () => {

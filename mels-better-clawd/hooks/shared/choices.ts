@@ -79,9 +79,7 @@ export async function loadChoices($: EngineInterface) {
   live.isAutoClose = held ? held.autoclose : (await fromStore($, AUTOCLOSE)) !== false
   live.isSoundOn = held ? held.sounds : (await fromStore($, SOUNDS)) !== false
   live.isContextShown = held ? held.contextShown !== false : (await fromStore($, CONTEXT_SHOWN)) !== false
-  const mode = asNextMode(held?.nextSteps ?? (held ? undefined : await fromStore($, NEXT_STEPS)))
-  // a choice moved in from the time of one mod for both
-  live.nextStepsMode = live.nextModes.includes(mode) ? mode : 'off'
+  live.nextStepsMode = asNextMode(held?.nextSteps ?? (held ? undefined : await fromStore($, NEXT_STEPS)))
   live.isPromptButtonsOn = held ? held.promptButtons !== false : (await fromStore($, PROMPT_BUTTONS)) !== false
   live.isGuessing = held ? held.timeGuess !== false : (await fromStore($, TIME_GUESS)) !== false
   const past = await fromStore($, PAST)

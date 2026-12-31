@@ -1,10 +1,8 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 
 import { NAME } from '../../hooks/name'
-
-// each mod runs its own sessions, and has its own name.ts
-const SURFACE = NAME.endsWith('-cli') ? 'terminal' : 'desktop'
+import { SURFACE, test } from './both'
 
 // What the engine answers beneath the mod, so a session can start: every call the mod makes on `$` at session.start
 // is answered `{ value }`, an event by its own result.

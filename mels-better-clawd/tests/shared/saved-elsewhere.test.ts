@@ -7,7 +7,7 @@ import type { Plan } from '../../types'
 import { NAME } from '../../hooks/name'
 
 const FOLDER = '/u/.claude/plugins/store'
-const OTHER = NAME.endsWith('-cli') ? NAME.slice(0, -4) : `${NAME}-cli`
+const OTHER = `${NAME}-cli`
 const FILE = `${OTHER}_mel-mods-0123456789ab.json`
 const OLD_FILE = 'mels-better-claude_mel-mods-0123456789ab.json'
 const plans = atom({ plugin: 'mels-better-clawd', key: 'plans' } as const, [])

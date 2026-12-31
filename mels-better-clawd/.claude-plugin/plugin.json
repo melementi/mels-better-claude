@@ -1,6 +1,6 @@
 {
   "name": "mels-better-clawd",
-  "description": "Plan bars with the time left and the step at work, a small bar for every agent, next steps with a side chat, a display profile for the desktop app, and a model and effort of your choice for everything it asks. Formerly mels-better-claude and mel-progress",
+  "description": "Plan bars with the time left and the step at work, a small bar for every agent, next steps with a side chat, a display profile and settings window, and a model and effort of your choice for everything it asks, in the terminal and the desktop app. Formerly mels-better-claude, mels-better-clawd-cli and mel-progress",
   "author": {
     "name": "melementi",
     "url": "https://github.com/melementi"

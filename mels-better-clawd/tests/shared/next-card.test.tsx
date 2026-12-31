@@ -1,11 +1,9 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { NAME } from '../../hooks/name'
-
-// each mod runs its own sessions, and has its own name.ts
-const SURFACE = NAME.endsWith('-cli') ? 'terminal' : 'desktop'
+import { SURFACE, test } from './both'
 
 type Test$ = Engine
 type Surface = 'terminal' | 'desktop' | 'mobile'
@@ -40,8 +38,8 @@ function engine(on: On, stored: Record<string, unknown> = {}) {
   forkDelay = 0
   sessionId = 's1'
   mock.env(on, {})
-  // the card ships off: these cases are of a person who turned it on for the mod's own screen
-  mock.store(on, { nextSteps: SURFACE === 'terminal' ? 'terminal' : 'everywhere', ...stored })
+  // the card ships off: these cases are of a person who turned it on for the session's screen
+  mock.store(on, { nextSteps: SURFACE === 'terminal' ? 'terminal' : 'apps', ...stored })
   on('turn.complete', () => ({ text: '' }) as never)
   on('session.end', (_, e) => ({ sessionId: (e as { sessionId: string }).sessionId }) as never)
   on('turn.start', (_, e) => ({ turnId: String((e as { turnId?: string }).turnId ?? 't') }) as never)
@@ -109,6 +107,14 @@ test('terminal mode with only the desktop attached: no fork', async ($, on) => {
   await start($)
   await end($)
   expect(forks).toHaveLength(0)
+})
+
+test('desktop mode: a fork in an app\'s session, none in a terminal\'s, whatever is attached to it', async ($, on) => {
+  engine(on, { nextSteps: 'apps' })
+  surfaces = SURFACE === 'terminal' ? ['terminal', 'desktop'] : ['desktop']
+  await start($)
+  await end($)
+  expect(forks).toHaveLength(SURFACE === 'terminal' ? 0 : 1)
 })
 
 test('everywhere mode with only the desktop attached: fork', async ($, on) => {

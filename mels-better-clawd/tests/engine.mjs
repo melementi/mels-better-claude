@@ -13,10 +13,9 @@ registerHooks({
 })
 globalThis.h = (type, props, ...children) => ({ type, props: props ?? {}, children })
 
-// where this mod's sessions start: its own app, so it is the one that runs them. A case names another with
-// globalThis.START_SURFACE, or hands one to sessionStart
-const SURFACE = 'desktop'
-
+// where the sessions start: in the desktop app, or where a script's globalThis.HOME_SURFACE says (terminal/home.mjs). A
+// case names another with globalThis.START_SURFACE, or hands one to sessionStart
+const home = () => globalThis.HOME_SURFACE ?? 'desktop'
 
 export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
   // the mod ships with auto-close on; the older cases were written for it off, so they start with the choice stored off
@@ -24,8 +23,6 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
   // and for a terminal that shows everything: the display profiles have tests of their own (view.test.tsx)
   if (!kept.has('view')) kept.set('view', JSON.stringify({ terminal: { agents: true, notes: true, notices: true } }))
   if (!globalThis.AUTOCLOSE_FRESH && !kept.has('autoclose')) kept.set('autoclose', 'false')
-  // the terminal's row about the other mod (hooks/desktop/notice.tsx) has tests of its own (notice.test.tsx)
-  if (!kept.has('noticeOff')) kept.set('noticeOff', 'true')
   // a fresh module instance per scenario, so its module-level maps start empty; reload() loads another one
   // over the same state and store, as the engine does when the mod is updated or edited
   let hooks = []
@@ -45,15 +42,19 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
   // another (sessionEnd, switchSession)
   let sessionId = globalThis.SESSION ?? 'session-1'
   let now = 1_000_000
+  const env = new Map()
   const timers = []
   const every = []
   const sounds = []
   const blits = []
   const notices = []
+  // what $.ui.copy was asked to put on the clipboard
+  const copies = []
   // the panes the mod opened, by id, with what it asked for; and every option it set as /config would
   const panes = new Map()
   const configSets = []
   const sleeps = []
+  const ownTools = new Set()
   // the commands the mod registered: running one it did not register fails, as the engine knows no such command
   const commands = new Set()
   // $.agent.list()'s rows by agent id (AgentInfo): a spawn adds one running, its loop's work keeps it running, its
@@ -144,18 +145,27 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
         this.setRoot = path
       },
     },
-    // globalThis.ENV plays the variables $.env.get reads, globalThis.FILES the files $.fs.read finds (by path)
-    env: { get: async name => globalThis.ENV?.[name] },
+    // globalThis.ENV plays the variables $.env.get reads, over them what the mod set (E.env); globalThis.FILES the files $.fs.read finds (by path)
+    env: {
+      get: async name => (env.has(name) ? env.get(name) : globalThis.ENV?.[name]),
+      set: async (name, value) => (env.set(name, value), {}),
+    },
     fs: {
       read: async path => {
         const text = globalThis.FILES?.[path]
         if (text === undefined) throw Object.assign(new Error(`ENOENT: no such file, open '${path}'`), { code: 'ENOENT' })
         return text
       },
+      exists: async path => globalThis.FILES?.[path] !== undefined,
     },
     tool: {
-      register: async () => {},
-      list: async () => [{ name: 'Read' }],
+      register: async ({ name }) => {
+        const tool = `mcp__mels-better-clawd__${name}`
+        ownTools.add(tool)
+        return { tool, dispose: async () => void ownTools.delete(tool) }
+      },
+      // globalThis.TOOLS plays the tools Claude has beside the mod's own
+      list: async () => [...(globalThis.TOOLS ?? ['Read']), ...ownTools].map(name => ({ name })),
     },
     // globalThis.COMMAND_RUN plays what running a command answers (a function of the request); unset, {}
     command: {
@@ -200,6 +210,14 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
       resolve: e => (e?.surface === 'terminal' ? { Box: 'Box', Button: 'Button', Text: 'Text', Link: 'Link', Raster: 'Raster', Svg: 'Svg' } : { Box: 'Box', Button: 'Button', Text: 'Text', Link: 'Link', Select: 'Select', Svg: 'Svg' }),
       toast: (text, options) => void notices.push({ via: 'toast', text, options }),
       log: text => void notices.push({ via: 'log', text }),
+      // the person's own notification channel; globalThis.NOTIFY_FAILS plays a refused one
+      notify: async text => {
+        notices.push({ via: 'notify', text })
+        if (globalThis.NOTIFY_FAILS) throw new Error('$.ui.notify: refused')
+        return { isSent: true, channel: 'ghostty' }
+      },
+      // globalThis.COPY plays what the screen answers
+      copy: async args => (copies.push(args), globalThis.COPY ?? { isCopied: true }),
       // globalThis.BLIT_DENY plays an engine that refuses the blits (the band unmounted or redrawn at another size)
       blit: async args => {
         blits.push(args)
@@ -233,10 +251,12 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
   const coreRuns = []
   const api = {
     $,
+    env,
     sounds,
     agentRows,
     blits,
     notices,
+    copies,
     procs,
     rings,
     procEnvs,
@@ -255,13 +275,14 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
     // any event straight into the hooks, the core answering nothing unless one is given (together.mjs chains two mods)
     raw: (event, e, core) => dispatch(event, e, core ?? (() => (event === 'ui.render' ? below() : {}))),
     // a message the person sends: the context lines the hooks pass on with it
-    submit: (kind = 'composer') => dispatch('prompt.submit', { origin: { kind }, context: [] }, ev => ev.context ?? []),
+    submit: (kind = 'composer', more = {}) => dispatch('prompt.submit', { origin: { kind }, context: [], ...more }, ev => ev.context ?? []),
     tick: ms => (now += ms),
     // one period of every live timer; a timer started during the pass waits for the next one
     everyTick: async () => {
       for (const t of [...every]) if (t.isOn) await t.cb()
     },
     frameTimers: () => every.filter(t => t.isOn && t.ms < 1000).length,
+    frameMs: () => every.filter(t => t.isOn && t.ms < 1000).map(t => t.ms),
     secondTimers: () => every.filter(t => t.isOn && t.ms >= 1000).length,
     // one period of the frame clock alone (timers under a second), as the 33 ms clock fires many times a second;
     // a frame runs on by itself after its timer returns, so the period ends once it has
@@ -303,6 +324,8 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
     },
     // the session's own task list: the desktop app's update_plan, and the terminal's task tools
     updatePlan: (input, ran = { result: {} }) => dispatch('tool.call', { tool: 'mcp__ccd_turn__update_plan', tool_use_id: uid(), ...input }, () => ran),
+    // the mod's own list of steps, as the engine serves a call of it
+    stepsTool: (input, more = {}) => dispatch('tool.run', { tool: 'mcp__mels-better-clawd__steps', tool_use_id: uid(), ...more, ...input }, () => ({ isError: true })),
     taskTool: (tool, input, result = {}, ran = { result }) => dispatch('tool.call', { tool, tool_use_id: uid(), ...input }, () => ran),
     work: (tool = 'Edit', isReadOnly = false) =>
       dispatch('tool.call', { tool, command: 'x', tool_use_id: uid() }, () => {
@@ -342,7 +365,7 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
       if (row) row.status = reason === 'answer' ? 'completed' : reason === 'aborted' ? 'killed' : 'failed'
       return dispatch('turn.complete', { agentId, reason, answer }, () => ({}))
     },
-    turnStart: () => dispatch('turn.start', {}, () => ({})),
+    turnStart: (more = {}) => dispatch('turn.start', { ...more }, () => ({})),
     // a question from the main loop, or from a subagent's loop when agentId is given; answer plays the person
     // answering, run while the dialog is still open
     ask: (agentId, answer = () => ({ result: {} })) => dispatch('tool.call', { tool: 'AskUserQuestion', agentId, tool_use_id: uid() }, answer),
@@ -370,7 +393,7 @@ export async function boot(file, kept = new Map(), { isStarted = true } = {}) {
     deny: agentId => dispatch('classic.PermissionDenied', { hook_event_name: 'PermissionDenied', agent_id: agentId, tool_name: 'Bash', tool_input: {}, tool_use_id: uid(), reason: 'no' }, () => ({})),
     commands,
     command: name => (commands.has(name) ? dispatch('command.run', { command: name, args: '' }, () => ({})) : Promise.reject(new Error(`unknown command /${name}`))),
-    surface: globalThis.START_SURFACE ?? SURFACE,
+    surface: globalThis.START_SURFACE ?? home(),
     sessionStart: (surface = api.surface) => dispatch('session.start', { cwd: '/', surface, isInteractive: true }, () => ({ cwd: '/' })),
     // the session ends while the process goes on (reason clear or resume): the hooks hear session.end, then the host
     // wipes every value in $.state; no session.start follows, and switchSession moves the process to its next id

@@ -1,13 +1,12 @@
-// what the split into shared/ and desktop/ may not do, checked on the mod's source. `node boundaries.mjs`
+// what the split into shared/, desktop/ and terminal/ may not do, checked on the mod's source. `node boundaries.mjs`
 // fails, naming file and line, when a file of shared/ reaches outside shared/ (hooks/name.ts and the types aside),
-// compares anything to the name of an app or calls `on(`, and when desktop/ and terminal/ import each other or any of the
-// terminal's code (a terminal/ folder, a Raster) is back: that is the CLI mod's.
+// compares anything to the name of an app or calls `on(`, and when desktop/ and terminal/ import each other.
 // A file of shared/ writes the mod's name only as `plugin: 'mels-better-clawd'` (else it imports NAME), sudo.ts
-// also in the paths of the file it reads: the copy for the terminal mod replaces that one form, exact to the space.
+// also in the paths of the file it reads.
 // Anywhere in hooks/, the declarations of one $.state atom (the same plugin and key) must read the same: each file
 // declares the atoms it uses (the engine reads an atom only where its file declares it), so they can drift apart.
 // boundaries-check.mjs runs it on a fixture with one break of each kind
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { bare } from './source.mjs'
@@ -20,11 +19,9 @@ export const ALLOWED = []
 export const EXCEPTIONS = [
   // the next-steps setting has a value of that name ('terminal': only with a terminal attached): no check of who draws
   { file: 'shared/next-card.tsx', rule: 'app', what: 'terminal', count: 1, name: 'next-steps mode' },
-  // which of the two mods runs a session: the one place that asks where a session started, not who draws
-  { file: 'shared/runner.ts', rule: 'app', what: 'terminal', count: 2, name: 'the mod that runs the session' },
 ]
 
-// the name, the one before it, and the terminal mod's
+// the name, the one before it, and that of the terminal's part while it was a mod of its own
 const NAMED = /mels-better-cla(?:ude|wd)(?:-cli)?/g
 const isNameLiteral = (file, src, m) => {
   const before = src.slice(Math.max(0, m.index - 20), m.index)
@@ -117,23 +114,9 @@ export function failures(found, allowed) {
   return out
 }
 
-// the terminal's code is in the other mod: no folder of it here, and nothing draws cells
-export function strays(root, gone) {
-  const out = []
-  if (existsSync(path.join(root, gone))) out.push(`hooks/${gone}/ is there`)
-  for (const full of files(root)) if (/(?<![\w$])Raster(?![\w$])/.test(bare(readFileSync(full, 'utf8')))) out.push(`${path.relative(root, full).split(path.sep).join('/')} draws a Raster`)
-  return out
-}
-
-// what the engine raises in the terminal only: a hook on one here would never run
-export function terminalHooks(register) {
-  const hit = /on\('(ui\.tip|ui\.offer)'|component: '(TurnDuration|InfoNotice|Welcome|StatusLine)'/g
-  return [...register.matchAll(hit)].map(m => `register.tsx hooks ${m[1] ?? m[2]}, which only a terminal raises`)
-}
-
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const hooks = fileURLToPath(new URL('../hooks', import.meta.url))
-  const bad = [...strays(hooks, 'terminal'), ...terminalHooks(readFileSync(path.join(hooks, 'register.tsx'), 'utf8')), ...failures(breaks(hooks), [...ALLOWED, ...EXCEPTIONS])]
+  const bad = failures(breaks(hooks), [...ALLOWED, ...EXCEPTIONS])
   for (const line of bad) console.log(`FAIL ${line}`)
   console.log(bad.length ? `${bad.length} failures` : `all passed (${ALLOWED.length} allowed breaks left; named exceptions: ${EXCEPTIONS.map(x => x.name).join(', ')})`)
   process.exitCode = bad.length ? 1 : 0

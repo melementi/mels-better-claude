@@ -1,16 +1,12 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { asKnown, setKnown, withPast } from '../../hooks/shared/history'
 import { agentShare, heldAt, learnt, leftText, progressOf, setPaused, stampWork, steadyLeft, wordSeconds } from '../../hooks/shared/progress'
 import { itemsOf, jobTitle, lookAt, masked, noteBrief, noteCall, readReply, withSaid } from '../../hooks/shared/scout'
 import type { AgentRun, Plan, StepStatus } from '../../types'
-
-import { NAME } from '../../hooks/name'
-
-// each mod runs its own sessions, and has its own name.ts
-const SURFACE = NAME.endsWith('-cli') ? 'terminal' : 'desktop'
+import { SURFACE, test } from './both'
 
 let clock: ReturnType<typeof mock.clock>
 let model = 'claude-opus-5-6'

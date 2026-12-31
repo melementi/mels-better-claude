@@ -127,13 +127,13 @@ function notesOn(duty: Duty): string[] {
 export function modelPage($: EngineInterface, same: string, hasNotes: boolean): Page {
   const t = tuned()
   const best = DEFAULT_TUNING
-  const isNextOn = live.nextStepsMode !== 'off'
+  const isNextOn = live.nextStepsMode === 'apps' || live.nextStepsMode === 'everywhere'
   const isOn: Record<Duty, boolean> = { looks: live.isGuessing, know: live.isKnowOn, chat: t.flags.sideChat, next: isNextOn, agent: isNextOn && t.flags.nextActions }
   const turnOn: Record<Duty, () => Promise<unknown>> = {
     looks: () => setChoice($, TIME_GUESS, true),
     know: () => setChoice($, SHOULD_KNOW, true),
     chat: () => setTuning($, { flags: { sideChat: true } }),
-    next: () => setNextSteps($, 'everywhere'),
+    next: () => setNextSteps($, live.nextStepsMode === 'terminal' ? 'everywhere' : 'apps'),
     agent: () => setTuning($, { flags: { nextActions: true } }),
   }
   const isBest = (duty: Duty) =>

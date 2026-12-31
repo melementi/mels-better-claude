@@ -64,7 +64,7 @@ export const DEFAULT_TUNING: Tuning = {
     cache: true,
     // Performance mode: nothing the mod draws is animated; the bars and agent rows are plain, a backdrop stands still
     plain: false,
-    // the terminal mod's: Claude is asked to list its steps, and a job without a list has a line
+    // the terminal's: Claude is asked to list its steps, and a job without a list has a line
     listSteps: true,
     shortLine: true,
     // diagrams and images are drawn, in a local Windows session too

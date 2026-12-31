@@ -1,7 +1,7 @@
 // the bars saved per session in the plugin's store
 import { atom, update, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
-import { NAME, OLD_NAME } from '../name'
+import { CLI_NAME, OLD_NAME } from '../name'
 import { bringDetails } from './agents'
 import { live } from './live'
 import { heldIn, storePaths } from './move-in'
@@ -17,9 +17,9 @@ const KEEP_SESSIONS = 20
 // the sessions where a bar was closed here, and when one last was: an older copy in another store stays out
 const CLOSED = 'closed'
 const KEEP_CLOSED = 200
-// the other stores that can hold a session's bars: the mod of the other app, and the one mod both came from, which a
-// session still running during the update goes on writing to
-const ELSEWHERE = [NAME.endsWith('-cli') ? NAME.slice(0, -'-cli'.length) : `${NAME}-cli`, OLD_NAME]
+// the other stores that can hold a session's bars: those of the mod's earlier names, which a session still running during
+// the update goes on writing to
+const ELSEWHERE = [CLI_NAME, OLD_NAME]
 
 // what was saved last, as text: every read of $.state is a fresh copy, so only the content tells a change
 let lastSaved = ''
@@ -180,7 +180,7 @@ export async function restorePlans($: EngineInterface, id: string) {
   hadBars = false
   const saved = await fromStore($, SAVED + id)
   written = saved === undefined ? '' : JSON.stringify(saved)
-  // the session may have gone on in the other app, or in the old mod
+  // the session may have gone on under an earlier name of the mod
   const mine = sideOf(saved, await fromStore($, CLOSED), id)
   const side = latestSide([mine, ...(await sidesElsewhere($, id))])
   const bars = side?.list ?? []
